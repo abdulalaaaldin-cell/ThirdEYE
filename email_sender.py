@@ -20,7 +20,7 @@ from email.header import Header
 GMAIL_ADDRESS = os.environ.get("GMAIL_ADDRESS")
 GMAIL_APP_PASSWORD = os.environ.get("GMAIL_APP_PASSWORD")
 SENDER_DISPLAY_NAME = os.environ.get("SENDER_DISPLAY_NAME", "ThirdEYE Security Team")
-SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", GMAIL_ADDRESS or "support@example.com")
+SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "thirdeye.team.eg@gmail.com")
 PROJECT_NAME = os.environ.get("PROJECT_NAME", "ThirdEYE")
 
 
@@ -72,8 +72,8 @@ def _html_wrapper(title: str, body_html: str, cta_text: str = None, cta_note: st
 
         <div style="padding:12px 24px; background-color:#0b0a14; text-align:center;">
           <p style="font-size:10px; color:#4b5563; margin:0; line-height:1.6;">
-            Automated message from {PROJECT_NAME} — graduation project demo.<br>
-            Didn't expect this email? You can safely ignore it.
+            Automated message from {PROJECT_NAME} — Graduation Project<br>
+            Faculty of Computers and Information, Tanta University.
           </p>
         </div>
 
