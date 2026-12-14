@@ -5,7 +5,7 @@
 GMAIL_ADDRESS=youraccount@gmail.com
 GMAIL_APP_PASSWORD=abcdefghijklmnop
 SENDER_DISPLAY_NAME=ThirdEYE Security Team
-SUPPORT_EMAIL=support@example.com
+SUPPORT_EMAIL=thirdeye.team.eg@gmail.com
 PROJECT_NAME=ThirdEYE
 
 # --- Demo mode ---
