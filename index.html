@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="assets/icon.png">
+<title>ThirdEYE — Breach Intelligence</title>
+<style>
+  :root {
+    --void: #020604;
+    --panel: #08120c;
+    --line: #173a24;
+    --text: #e6f5ea;
+    --muted: #7fa08a;
+    --iris: #4cfa2f;
+    --alert: #c9465b;
+    --mono: 'Courier New', monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--void);
+    color: var(--text);
+    font-family: -apple-system, 'Segoe UI', Arial, sans-serif;
+  }
+  .hero {
+    position: relative;
+    padding: 64px 24px 40px;
+    text-align: center;
+    overflow: hidden;
+  }
+  .rings {
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 420px; height: 420px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+  .rings div {
+    position: absolute; inset: 0;
+    border: 1px solid rgba(76,250,47,0.14);
+    border-radius: 50%;
+    animation: pulse 4.5s ease-in-out infinite;
+  }
+  .rings div:nth-child(1) { inset: 60px; animation-delay: 0s; }
+  .rings div:nth-child(2) { inset: 30px; animation-delay: 0.8s; }
+  .rings div:nth-child(3) { inset: 0; animation-delay: 1.6s; }
+  @keyframes pulse {
+    0%, 100% { opacity: 0.3; transform: scale(0.98); }
+    50% { opacity: 0.9; transform: scale(1.02); }
+  }
+  .wordmark {
+    position: relative;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 44px;
+    letter-spacing: 0.5px;
+    margin: 0;
+  }
+  .wordmark .dot { color: var(--iris); }
+  .wordmark .logo { width: min(440px, 88vw); height: auto; display: block; margin: 0 auto; filter: drop-shadow(0 0 18px rgba(76,250,47,.25)); }
+  .tagline {
+    position: relative;
+    color: var(--muted);
+    font-size: 14px;
+    margin: 10px 0 0;
+    max-width: 420px; letter-spacing: 3px;
+    margin-left: auto; margin-right: auto;
+    line-height: 1.6;
+  }
+
+  .dash-section { max-width: 1200px; margin: 0 auto; padding: 8px 24px 56px; border-top: 1px solid var(--line); }
+  .dash-title { font-family: Georgia, 'Times New Roman', serif; font-weight: normal; font-size: 26px; text-align: center; margin: 32px 0 8px; }
+  #dash-frame { display: block; width: 100%; height: 420px; border: 0; background: transparent; }
+  .wrap { max-width: 520px; margin: 0 auto; padding: 0 24px 56px; }
+  .status { font-size: 12px; margin-bottom: 20px; }
+  .status.ok { color: var(--iris); }
+  .status.down { color: var(--alert); }
+
+  .tabs {
+    display: flex;
+    gap: 28px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 24px;
+  }
+  .tab {
+    padding: 10px 2px 12px;
+    font-size: 13px;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    user-select: none;
+  }
+  .tab.active { color: var(--text); border-bottom-color: var(--iris); }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 8px; letter-spacing: 0.3px; }
+  input {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    color: var(--text);
+    padding: 13px 14px;
+    border-radius: 4px;
+    font-size: 15px;
+    margin-bottom: 14px;
+  }
+  input:focus { outline: none; border-color: var(--iris); }
+  button {
+    width: 100%;
+    background: var(--iris);
+    color: #03140a;
+    border: none;
+    padding: 13px;
+    border-radius: 4px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    letter-spacing: 0.2px;
+  }
+  button:hover { opacity: 0.9; }
+  .hidden { display: none; }
+  .error { color: var(--alert); font-size: 13px; margin-top: 2px; margin-bottom: 10px; }
+
+  .result {
+    margin-top: 22px;
+    padding: 20px;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--line);
+  }
+  .result.safe { border-left-color: var(--iris); }
+  .result.breached { border-left-color: var(--alert); }
+  .result-title { font-size: 16px; font-weight: 600; margin: 0 0 6px; }
+  .result.safe .result-title { color: var(--iris); }
+  .result.breached .result-title { color: var(--alert); }
+  .result.medium { border-left-color: #e0b040; } .result.medium .result-title { color: #e0b040; }
+  .meter { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 4px 0 12px; }
+  .meter span { display: block; height: 100%; }
+  .reasons { margin: 0 0 12px; padding-left: 18px; font-size: 13px; line-height: 1.7; }
+  .checks { font-size: 12px; color: var(--muted); line-height: 1.8; }
+  .checks .on { color: var(--iris); } .checks .off { color: #4f6b58; }
+  /* Result eye: blinks open, coloured by the verdict */
+  .res-eye { float: right; width: 92px; margin: -4px 0 6px 14px; --c: var(--iris); --glow: rgba(76,250,47,.55); }
+  .result.medium .res-eye { --c: #e0b040; --glow: rgba(224,176,64,.55); }
+  .result.breached .res-eye { --c: #ff4d5e; --glow: rgba(255,77,94,.7); }
+  .res-eye svg { width: 100%; overflow: visible; filter: drop-shadow(0 0 6px var(--glow)); }
+  .res-eye .o { fill: none; stroke: var(--c); stroke-width: 4; }
+  .res-eye .i { fill: var(--c); }
+  .res-eye .lid { transform-origin: 100px 50px; animation: eyeopen .9s cubic-bezier(.6,0,.25,1) both; }
+  @keyframes eyeopen { 0% { transform: scaleY(.04); } 60% { transform: scaleY(1.05); } 100% { transform: scaleY(1); } }
+  .res-eye .look { transform-origin: 100px 50px; animation: eyelook 4s 1s ease-in-out infinite; }
+  @keyframes eyelook { 0%,70%,100% { transform: translateX(0); } 80% { transform: translateX(-10px); } 90% { transform: translateX(10px); } }
+  .result.breached .res-eye svg { animation: eyepulse 1.1s ease-in-out infinite; }
+  @keyframes eyepulse { 0%,100% { filter: drop-shadow(0 0 4px var(--glow)); transform: scale(1); } 50% { filter: drop-shadow(0 0 16px var(--glow)); transform: scale(1.06); } }
+  .result.breached .res-eye .pupil { animation: dilate 1.1s ease-in-out infinite; transform-origin: 100px 50px; }
+  @keyframes dilate { 50% { transform: scale(1.35); } }
+  .result-sub { color: var(--muted); font-size: 13px; margin: 0 0 10px; line-height: 1.6; }
+  .hash { font-family: var(--mono); font-size: 10px; color: #4f6b58; word-break: break-all; margin-top: 10px; }
+
+  .leak-row { border-top: 1px solid var(--line); padding: 11px 0; font-size: 13px; display: flex; justify-content: space-between; }
+  .leak-row:first-of-type { margin-top: 10px; }
+  .leak-name { color: var(--text); }
+  .leak-meta { color: var(--muted); }
+
+  .stat { display: flex; align-items: baseline; gap: 10px; margin-top: 4px; }
+  .stat-num { font-family: Georgia, serif; font-size: 32px; color: var(--alert); }
+  .stat-num.zero { color: var(--iris); }
+  .stat-label { color: var(--muted); font-size: 13px; }
+
+  .foot { text-align: center; color: #3f5a48; font-size: 11px; margin-top: 36px; line-height: 1.7; }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="rings"><div></div><div></div><div></div></div>
+  <h1 class="wordmark"><img src="assets/logo.png" alt="Third EYE" class="logo"></h1>
+  <p class="tagline">WE FIND WHAT OTHERS CAN'T SEE</p>
+</div>
+
+<div class="wrap">
+  <p class="status" id="api-status">checking server status…</p>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="personal">Personal Check</div>
+    <div class="tab" data-tab="company">Company Watch</div>
+    <div class="tab" data-tab="password">Password Audit</div>
+    <div class="tab" data-tab="link">Link Check</div>
+  </div>
+
+  <!-- Personal -->
+  <div class="panel active" id="panel-personal">
+    <div id="step-email">
+      <label for="email">Email address</label>
+      <input type="email" id="email" placeholder="you@example.com" autocomplete="email">
+      <button id="btn-send-code">Send verification code</button>
+      <p class="error hidden" id="err-email"></p>
+    </div>
+    <div class="hidden" id="step-code" style="margin-top:18px;">
+      <label for="code">Verification code</label>
+      <input type="text" id="code" placeholder="6-digit code" maxlength="6" inputmode="numeric">
+      <button id="btn-check">Check my data</button>
+      <p class="error hidden" id="err-code"></p>
+    </div>
+    <div class="result hidden" id="result-personal"></div>
+  </div>
+
+  <!-- Company -->
+  <div class="panel" id="panel-company">
+    <label for="domain">Company domain</label>
+    <input type="text" id="domain" placeholder="company.com" autocomplete="off">
+    <button id="btn-check-domain">Scan domain</button>
+    <p class="error hidden" id="err-domain"></p>
+    <div class="result hidden" id="result-company"></div>
+  </div>
+
+  <!-- Link -->
+  <div class="panel" id="panel-link">
+    <label for="link">Suspicious link</label>
+    <input type="text" id="link" placeholder="https://example.com/login" autocomplete="off" spellcheck="false">
+    <button id="btn-check-link">Check link</button>
+    <p class="error hidden" id="err-link"></p>
+    <div class="result hidden" id="result-link"></div>
+  </div>
+
+  <!-- Password -->
+  <div class="panel" id="panel-password">
+    <label for="password">Password</label>
+    <input type="password" id="password" placeholder="••••••••" autocomplete="off">
+    <button id="btn-check-password">Audit password</button>
+    <p class="error hidden" id="err-password"></p>
+    <div class="result hidden" id="result-password"></div>
+  </div>
+
+</div>
+
+<section class="dash-section">
+  <h2 class="dash-title">Data Dashboard</h2>
+  <iframe id="dash-frame" src="dashboard.html?embed=1" title="Data dashboard"></iframe>
+</section>
+
+<script>
+// Grow the embedded dashboard to its full height, so the page scrolls as one.
+(function () {
+  const frame = document.getElementById("dash-frame");
+  frame.addEventListener("load", () => {
+    const doc = frame.contentDocument;
+    if (!doc) return;
+    const fit = () => { frame.style.height = (doc.body.offsetHeight + 16) + "px"; };
+    new ResizeObserver(fit).observe(doc.body);
+    fit();
+  });
+})();
+</script>
+<script>
+// Inside the desktop app (or any http page served by the backend) use the same server;
+// when index.html is opened directly as a file, fall back to the local dev server.
+const API_BASE = location.protocol.startsWith("http") ? location.origin : "http://localhost:8000";
+
+// Escape anything that comes from the server before putting it in innerHTML (prevents XSS)
+function esc(v) {
+  return String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+// ---------- result eye: opens on every new result, colour = verdict ----------
+let eyeSeq = 0;
+function eyeSVG() {
+  const id = "lids" + (++eyeSeq);
+  return `<div class="res-eye" aria-hidden="true"><svg viewBox="0 0 200 100">
+    <defs><clipPath id="${id}"><path class="lid" d="M8 50 Q100 -22 192 50 Q100 122 8 50 Z"/></clipPath></defs>
+    <g clip-path="url(#${id})"><rect width="200" height="100" fill="#031207"/>
+      <g class="look"><circle class="i" cx="100" cy="50" r="30" opacity=".9"/><circle class="pupil" cx="100" cy="50" r="12" fill="#020604"/><circle cx="108" cy="42" r="5" fill="#fff" opacity=".85"/></g>
+    </g>
+    <path class="o" d="M8 50 Q100 -22 192 50 Q100 122 8 50 Z"/></svg></div>`;
+}
+document.querySelectorAll(".result").forEach(el => {
+  new MutationObserver(() => {
+    if (el.firstElementChild && !el.querySelector(".res-eye")) el.insertAdjacentHTML("afterbegin", eyeSVG());
+  }).observe(el, { childList: true });
+});
+
+document.querySelectorAll(".tab").forEach(tab => {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+    tab.classList.add("active");
+    document.getElementById("panel-" + tab.dataset.tab).classList.add("active");
+  });
+});
+
+async function checkApiStatus() {
+  const el = document.getElementById("api-status");
+  try {
+    const res = await fetch(`${API_BASE}/stats`);
+    const data = await res.json();
+    el.textContent = `Server online — ${data.total_records} records indexed`;
+    el.className = "status ok";
+  } catch (e) {
+    el.textContent = `Server offline at ${API_BASE} — start the server first`;
+    el.className = "status down";
+  }
+}
+checkApiStatus();
+
+// Personal
+const emailInput = document.getElementById("email");
+const codeInput = document.getElementById("code");
+const stepCode = document.getElementById("step-code");
+const resultPersonal = document.getElementById("result-personal");
+const errEmail = document.getElementById("err-email");
+const errCode = document.getElementById("err-code");
+
+document.getElementById("btn-send-code").addEventListener("click", async () => {
+  const email = emailInput.value.trim();
+  errEmail.classList.add("hidden");
+  if (!email || !email.includes("@")) {
+    errEmail.textContent = "Enter a valid email.";
+    errEmail.classList.remove("hidden");
+    return;
+  }
+  try {
+    const res = await fetch(`${API_BASE}/request-code?email=${encodeURIComponent(email)}`, { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) {
+      errEmail.textContent = data.detail || "Could not send the code.";
+      errEmail.classList.remove("hidden");
+      return;
+    }
+    stepCode.classList.remove("hidden");
+    codeInput.placeholder = data.demo_code ? `(demo) code: ${data.demo_code}` : "Check your inbox for the 6-digit code";
+  } catch (e) {
+    errEmail.textContent = "Could not reach the server.";
+    errEmail.classList.remove("hidden");
+  }
+});
+
+document.getElementById("btn-check").addEventListener("click", async () => {
+  const email = emailInput.value.trim();
+  const code = codeInput.value.trim();
+  errCode.classList.add("hidden");
+  if (!code) {
+    errCode.textContent = "Enter the verification code.";
+    errCode.classList.remove("hidden");
+    return;
+  }
+  try {
+    const res = await fetch(`${API_BASE}/search?email=${encodeURIComponent(email)}&verification_code=${encodeURIComponent(code)}`);
+    if (res.status === 401) {
+      errCode.textContent = "Incorrect or expired code.";
+      errCode.classList.remove("hidden");
+      return;
+    }
+    const data = await res.json();
+    resultPersonal.classList.remove("hidden", "safe", "breached");
+    if (!data.breached) {
+      resultPersonal.classList.add("safe");
+      resultPersonal.innerHTML = `
+        <div class="result-title">No breaches found</div>
+        <p class="result-sub">This address doesn't appear in our index.</p>
+        <div class="hash">${esc(data.email_hash)}</div>`;
+    } else {
+      resultPersonal.classList.add("breached");
+      let rows = data.leaks.map(l => `
+        <div class="leak-row"><span class="leak-name">${esc(l.leak_source)}</span><span class="leak-meta">${esc(l.leak_year)} · ${esc(l.email_masked)}</span></div>`).join("");
+      resultPersonal.innerHTML = `
+        <div class="result-title">Found in ${data.count} breach${data.count > 1 ? 'es' : ''}</div>
+        <p class="result-sub">Change your password and enable two-factor authentication now.</p>
+        ${rows}
+        <div class="hash">${esc(data.email_hash)}</div>`;
+    }
+  } catch (e) {
+    errCode.textContent = "Could not reach the server.";
+    errCode.classList.remove("hidden");
+  }
+});
+
+// Company
+document.getElementById("btn-check-domain").addEventListener("click", async () => {
+  const domain = document.getElementById("domain").value.trim();
+  const errDomain = document.getElementById("err-domain");
+  const resultCompany = document.getElementById("result-company");
+  errDomain.classList.add("hidden");
+  if (!domain) {
+    errDomain.textContent = "Enter a domain.";
+    errDomain.classList.remove("hidden");
+    return;
+  }
+  try {
+    const res = await fetch(`${API_BASE}/search-domain?domain=${encodeURIComponent(domain)}`);
+    const data = await res.json();
+    resultCompany.classList.remove("hidden", "safe", "breached");
+    resultCompany.classList.add(data.total_exposed_accounts > 0 ? "breached" : "safe");
+    let rows = data.leaks.slice(0, 15).map(l => `
+      <div class="leak-row"><span class="leak-name">${esc(l.email_masked)}</span><span class="leak-meta">${esc(l.leak_source)} · ${esc(l.leak_year)}</span></div>`).join("");
+    resultCompany.innerHTML = `
+      <div class="result-title">${esc(data.domain)}</div>
+      <div class="stat"><span class="stat-num ${data.total_exposed_accounts === 0 ? 'zero' : ''}">${data.total_exposed_accounts}</span><span class="stat-label">exposed accounts</span></div>
+      ${rows || '<p class="result-sub" style="margin-top:12px;">No exposed accounts under this domain.</p>'}`;
+  } catch (e) {
+    errDomain.textContent = "Could not reach the server.";
+    errDomain.classList.remove("hidden");
+  }
+});
+
+// Password
+document.getElementById("btn-check-link").addEventListener("click", async () => {
+  const url = document.getElementById("link").value.trim();
+  const err = document.getElementById("err-link"), out = document.getElementById("result-link"), btn = document.getElementById("btn-check-link");
+  err.classList.add("hidden");
+  if (!url) { err.textContent = "Paste a link first."; err.classList.remove("hidden"); return; }
+  btn.disabled = true; btn.textContent = "Checking…";
+  try {
+    const res = await fetch(`${API_BASE}/check-url`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.detail || "Server error");
+    const cls = d.level === "High" ? "breached" : d.level === "Medium" ? "medium" : "safe";
+    const color = d.level === "High" ? "var(--alert)" : d.level === "Medium" ? "#e0b040" : "var(--iris)";
+    const title = d.level === "High" ? "High risk: likely malicious" : d.level === "Medium" ? "Medium risk: be careful" : "Low risk: no clear warning signs";
+    out.classList.remove("hidden", "safe", "breached", "medium"); out.classList.add(cls);
+    out.innerHTML = `
+      <div class="result-title">${title}</div>
+      <p class="result-sub">${esc(d.host || d.url)} · risk score ${d.score}/100</p>
+      <div class="meter"><span style="width:${Math.max(d.score, 3)}%;background:${color}"></span></div>
+      <ul class="reasons">${d.reasons.map(r => `<li>${esc(r)}</li>`).join("")}</ul>
+      <div class="checks">${d.checks.map(c => `<div class="${c.ran ? "on" : "off"}">${c.ran ? "✓" : "–"} ${esc(c.name)}: ${esc(c.detail)}</div>`).join("")}</div>
+      <p class="result-sub" style="margin-top:10px">Low risk is not a guarantee. Never type a password into a page you reached from a message.</p>`;
+  } catch (e) {
+    err.textContent = "Could not check the link: " + e.message; err.classList.remove("hidden");
+  } finally { btn.disabled = false; btn.textContent = "Check link"; }
+});
+document.getElementById("link").addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("btn-check-link").click(); });
+
+document.getElementById("btn-check-password").addEventListener("click", async () => {
+  const password = document.getElementById("password").value;
+  const errPassword = document.getElementById("err-password");
+  const resultPassword = document.getElementById("result-password");
+  errPassword.classList.add("hidden");
+  if (!password) {
+    errPassword.textContent = "Enter a password.";
+    errPassword.classList.remove("hidden");
+    return;
+  }
+  try {
+    // POST body, not the URL: the password never lands in logs or browser history
+    const res = await fetch(`${API_BASE}/check-password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password })
+    });
+    if (!res.ok) {
+      errPassword.textContent = "Could not reach the Pwned Passwords service right now.";
+      errPassword.classList.remove("hidden");
+      return;
+    }
+    const data = await res.json();
+    resultPassword.classList.remove("hidden", "safe", "breached");
+    resultPassword.classList.add(data.pwned ? "breached" : "safe");
+    resultPassword.innerHTML = `
+      <div class="result-title">${data.pwned ? "Compromised password" : "Password looks safe"}</div>
+      <p class="result-sub">${esc(data.message)}</p>`;
+  } catch (e) {
+    errPassword.textContent = "Could not reach the server.";
+    errPassword.classList.remove("hidden");
+  }
+});
+</script>
+</body>
+</html>

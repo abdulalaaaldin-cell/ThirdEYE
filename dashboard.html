@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="assets/icon.png">
+<title>ThirdEYE — Data Dashboard</title>
+<style>
+  :root {
+    --void: #020604;
+    --panel: #08120c;
+    --panel-2: #0c1a11;
+    --line: #173a24;
+    --text: #e6f5ea;
+    --muted: #7fa08a;
+    --iris: #4cfa2f;
+    --alert: #c9465b;
+    --mono: 'Courier New', monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--void); color: var(--text); font-family: -apple-system, 'Segoe UI', Arial, sans-serif; }
+  a { color: var(--iris); text-decoration: none; }
+
+  header { display: flex; align-items: center; justify-content: space-between; padding: 18px 28px; border-bottom: 1px solid var(--line); }
+  .wordmark { font-family: Georgia, 'Times New Roman', serif; font-size: 24px; margin: 0; }
+  .wordmark { display: flex; align-items: center; }
+  .wordmark .logo { height: 46px; width: auto; display: block; }
+  .wordmark small { font-family: -apple-system, 'Segoe UI', Arial, sans-serif; font-size: 12px; color: var(--muted); margin-left: 10px; letter-spacing: .4px; }
+  .head-actions { display: flex; gap: 14px; align-items: center; font-size: 13px; }
+
+  main { max-width: 1200px; margin: 0 auto; padding: 28px; }
+  html.embed header { display: none; }
+  html.embed main { padding: 12px 0 0; }
+  html.embed body { background: transparent; }
+
+  /* Drop zone */
+  .drop {
+    border: 1.5px dashed var(--line); border-radius: 10px; padding: 48px 24px; text-align: center;
+    background: var(--panel); cursor: pointer; transition: border-color .2s, background .2s;
+  }
+  .drop:hover, .drop.over { border-color: var(--iris); background: var(--panel-2); }
+  .drop h2 { margin: 0 0 8px; font-size: 18px; }
+  .drop p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
+  .btn { display: inline-block; margin-top: 18px; background: var(--iris); color: #03140a; border: none; padding: 11px 22px; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .btn.ghost { background: transparent; color: var(--iris); border: 1px solid var(--iris); margin: 0; padding: 7px 14px; font-size: 13px; }
+  .privacy { margin-top: 14px; font-size: 12px; color: var(--muted); }
+  .error { color: var(--alert); font-size: 13px; margin-top: 12px; }
+  code { font-family: var(--mono); color: var(--text); }
+  .import-card { margin-bottom: 22px; }
+  .imp-help { margin: 0 0 12px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+  .import-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .import-row #imp-source { width: 280px; } .import-row #imp-year { width: 140px; }
+  .import-row .btn { margin: 0; padding: 8px 16px; font-size: 13px; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .chk { font-size: 13px; color: var(--text); display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  #al-test { width: 360px; }
+  .al-btn { background: transparent; color: var(--iris); border: 1px solid var(--line); border-radius: 5px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+  .al-btn:hover { border-color: var(--iris); } .al-btn:disabled { opacity: .45; cursor: default; }
+  td.when { color: var(--muted); font-size: 12px; } td.when.never { color: #4f6b58; }
+  .imp-msg { margin: 10px 0 0; font-size: 13px; min-height: 18px; }
+  .imp-msg.ok { color: var(--iris); } .imp-msg.bad { color: var(--alert); }
+  .choose-wrap { position: relative; display: inline-block; }
+  .choose-menu { position: absolute; left: 50%; transform: translateX(-50%); top: calc(100% + 8px); background: #0d1117; border: 1px solid #2a3340; border-radius: 10px; padding: 6px; z-index: 50; min-width: 210px; box-shadow: 0 10px 30px rgba(0,0,0,.55); }
+  .choose-opt { display: block; width: 100%; text-align: left; background: transparent; border: 0; color: var(--text); padding: 11px 13px; border-radius: 7px; cursor: pointer; font-size: 14px; }
+  .choose-opt:hover { background: #1b2430; }
+
+  /* Alerts-sent counter: a digital (LED) display */
+  .counters { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; margin: 0 auto 22px; }
+  .counter { display: flex; align-items: center; gap: 18px; margin: 0; width: max-content; max-width: 100%;
+    background: #010402; border: 1px solid var(--line); border-radius: 10px; padding: 14px 22px;
+    box-shadow: inset 0 0 18px rgba(0,0,0,.9), 0 0 14px rgba(76,250,47,.08); }
+  .counter-digits { font-family: 'Consolas', 'Courier New', monospace; font-weight: 700; font-size: 44px; letter-spacing: 6px;
+    color: var(--iris); text-shadow: 0 0 6px rgba(76,250,47,.9), 0 0 18px rgba(76,250,47,.45); line-height: 1;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 2px, transparent 2px 4px); padding: 6px 10px; border-radius: 4px; }
+  .counter-digits .dim { color: #0f2a14; text-shadow: none; }
+  .counter-digits.bump { animation: bump .5s ease-out; }
+  @keyframes bump { 0% { transform: scale(1.08); filter: brightness(1.8); } 100% { transform: scale(1); filter: none; } }
+  .counter-lbl { font-size: 12px; letter-spacing: 1.5px; color: var(--muted); line-height: 1.8; }
+  .counter-lbl span { display: block; letter-spacing: .3px; font-size: 11px; color: #4f6b58; }
+
+  /* Loading overlay */
+  .loading { position: fixed; inset: 0; background: rgba(11,10,20,.92); display: none; align-items: center; justify-content: center; z-index: 50; }
+  .loading.show { display: flex; }
+  .loader-box { width: min(420px, 86vw); text-align: center; }
+  /* Animated eye loader: blinks calmly while the pupil scans; on done it blinks once and shows a check */
+  .eye { width: 120px; height: 72px; margin: 0 auto 22px; display: block; overflow: visible; }
+  .eye * { transform-box: view-box; }
+  .eye .lid { transform-origin: 60px 36px; animation: blink 3.6s ease-in-out infinite; }
+  .eye .outline { fill: #03140a; stroke: var(--iris); stroke-width: 2.5; filter: drop-shadow(0 0 6px rgba(76,250,47,.55)); }
+  .eye .scan { animation: scan 3.2s ease-in-out infinite; }
+  .eye .iris { fill: rgba(76,250,47,.14); stroke: var(--iris); stroke-width: 2; }
+  .eye .ring { fill: none; stroke: var(--iris); stroke-width: 1.5; stroke-dasharray: 6 5; opacity: .8; transform-origin: 60px 36px; animation: ringspin 2.2s linear infinite; }
+  .eye .pupil { fill: var(--iris); transition: opacity .2s; }
+  .eye .glint { fill: #eaffe4; opacity: .85; }
+  .eye .check { fill: none; stroke: var(--iris); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 26; stroke-dashoffset: 26; opacity: 0; }
+  @keyframes blink { 0%, 86%, 100% { transform: scaleY(1); } 91% { transform: scaleY(.06); } }
+  @keyframes scan {
+    0%, 100% { transform: translate(0, 0); }
+    18% { transform: translate(-17px, -3px); }
+    36% { transform: translate(-9px, 6px); }
+    54% { transform: translate(15px, 4px); }
+    72% { transform: translate(17px, -4px); }
+    88% { transform: translate(3px, -5px); }
+  }
+  @keyframes ringspin { to { transform: rotate(360deg); } }
+  @keyframes blinkonce { 0%, 100% { transform: scaleY(1); } 45% { transform: scaleY(.06); } }
+  @keyframes drawcheck { to { stroke-dashoffset: 0; } }
+  .eye.done .lid { animation: blinkonce .32s ease-in-out 1; }
+  .eye.done .scan { animation: none; transform: translate(0, 0); transition: transform .2s ease-out; }
+  .eye.done .ring { animation: none; opacity: 0; transition: opacity .2s; }
+  .eye.done .pupil, .eye.done .glint { opacity: 0; }
+  .eye.done .check { opacity: 1; animation: drawcheck .35s ease-out .25s forwards; }
+  @media (prefers-reduced-motion: reduce) { .eye .lid, .eye .scan, .eye .ring { animation-duration: 8s; } }
+  .loader-title { font-size: 15px; margin-bottom: 4px; }
+  .loader-step { font-size: 12px; color: var(--muted); margin-bottom: 16px; font-family: var(--mono); min-height: 16px; }
+  .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .bar span { display: block; height: 100%; width: 0; background: var(--iris); border-radius: 3px; transition: width .15s ease-out; }
+  .pct { font-size: 12px; color: var(--muted); margin-top: 8px; font-family: var(--mono); }
+
+  /* Dashboard */
+  .hidden { display: none !important; }
+  .filebar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 12px; flex-wrap: wrap; }
+  .filename { font-size: 14px; } .filename b { color: var(--iris); font-weight: 600; }
+  .filename span { color: var(--muted); font-size: 12px; margin-left: 8px; }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 22px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; }
+  .tile .num { font-family: Georgia, serif; font-size: 30px; }
+  .tile .lbl { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .tile.warn .num { color: var(--alert); }
+
+  .grid2 { display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 22px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 18px; }
+  .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; }
+  .card-head h3 { margin: 0; font-size: 14px; font-weight: 600; }
+  select, .search { background: var(--void); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 7px 10px; font-size: 13px; }
+  select:focus, .search:focus { outline: none; border-color: var(--iris); }
+
+  .hbar { display: grid; grid-template-columns: minmax(110px, 200px) 1fr 48px; align-items: center; gap: 10px; padding: 5px 0; font-size: 13px; }
+  .hbar .name { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hbar .track { height: 14px; }
+  .hbar .fill { height: 100%; background: var(--iris); border-radius: 0 4px 4px 0; min-width: 2px; }
+  .hbar:hover .fill { opacity: .8; }
+  .hbar .val { color: var(--muted); text-align: right; font-family: var(--mono); font-size: 12px; }
+
+  .table-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .search { width: 260px; }
+  .tbl-wrap { overflow: auto; max-height: 560px; border: 1px solid var(--line); border-radius: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { position: sticky; top: 0; background: var(--panel-2); color: var(--muted); font-weight: 600; font-size: 12px; letter-spacing: .3px; cursor: pointer; user-select: none; }
+  tbody tr:hover td { background: rgba(76,250,47,.04); }
+  td.rownum { color: #4f6b58; font-family: var(--mono); font-size: 11px; }
+
+  /* The blurred password cell: hidden until the mouse is over it */
+  .secret {
+    font-family: var(--mono); display: inline-block; padding: 2px 6px; border-radius: 4px;
+    filter: blur(5px); background: rgba(201,70,91,.12); color: transparent;
+    text-shadow: 0 0 8px rgba(230,245,234,.9);
+    transition: filter .18s ease, color .18s ease; cursor: default; user-select: none;
+  }
+  .hashed { font-family: var(--mono); font-size: 12px; color: var(--muted); border: 1px dashed var(--line); border-radius: 4px; padding: 1px 6px; }
+  .secret:hover, .secret:focus { filter: none; color: var(--text); text-shadow: none; outline: none; user-select: text; }
+  .empty { color: #4f6b58; }
+
+  .pager { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 12px; color: var(--muted); }
+  .pager button { background: transparent; border: 1px solid var(--line); color: var(--text); padding: 6px 12px; border-radius: 5px; cursor: pointer; }
+  .pager button:disabled { opacity: .35; cursor: default; }
+  .foot { text-align: center; color: #3f5a48; font-size: 11px; margin-top: 30px; line-height: 1.7; }
+</style>
+</head>
+<body>
+<script>if (/[?&]embed=1/.test(location.search)) document.documentElement.classList.add("embed");</script>
+
+<header>
+  <h1 class="wordmark"><img src="assets/logo.png" alt="Third EYE" class="logo"><small>DATA DASHBOARD</small></h1>
+  <div class="head-actions">
+    <a href="index.html">← Breach check</a>
+  </div>
+</header>
+
+<main>
+  <!-- Digital counters: emails uploaded from files, and alert emails sent -->
+  <div class="counters">
+    <div class="counter" id="up-counter" title="Every email in every file you load adds one, even if it was already saved before">
+      <div class="counter-digits" id="up-digits" aria-live="polite">000000</div>
+      <div class="counter-lbl">EMAILS UPLOADED<span id="up-sub"></span></div>
+    </div>
+    <div class="counter" id="counter" title="Every alert email sent from ThirdEYE adds one">
+      <div class="counter-digits" id="counter-digits" aria-live="polite">000000</div>
+      <div class="counter-lbl">ALERT EMAILS SENT<span id="counter-sub"></span></div>
+    </div>
+  </div>
+
+  <!-- Step 1: pick a file -->
+  <section id="picker">
+    <div class="drop" id="drop" tabindex="0">
+      <h2>Choose your data — a file or a whole folder</h2>
+      <p>CSV, TSV, TXT or JSON — a table, a messy dump (<code>email:password</code> lines), or
+         <code>Login / Password / Host</code> blocks — or drag and drop it here.<br>
+         Emails and passwords are pulled out automatically, duplicates removed, and passwords blurred; hover to reveal.</p>
+      <div class="choose-wrap">
+        <button class="btn" type="button" id="btn-choose">CHOOSE DATA</button>
+        <div id="choose-menu" class="choose-menu hidden">
+          <button type="button" class="choose-opt" id="opt-folder">📁 A whole folder</button>
+          <button type="button" class="choose-opt" id="opt-files">📄 Select files</button>
+        </div>
+      </div>
+      <input type="file" id="file" accept=".csv,.tsv,.txt,.json" multiple class="hidden">
+    </div>
+    <p class="privacy">Data is read on this computer only. <b>CHOOSE DATA</b> picks a folder and imports every file in it (and its subfolders) into this app's leaks.db. To preview single files first, drag and drop them here.</p>
+    <p class="imp-msg" id="pick-msg"></p>
+    <p class="error hidden" id="err"></p>
+  </section>
+
+  <!-- Step 2: dashboard -->
+  <section id="dash" class="hidden">
+    <div class="filebar">
+      <div class="filename">File: <b id="f-name"></b><span id="f-meta"></span></div>
+      <button class="btn ghost" type="button" id="btn-other">Load another file</button>
+    </div>
+
+    <div class="card import-card">
+      <div class="card-head"><h3>Save to the breach database</h3></div>
+      <p class="imp-help">Adds these records to leaks.db so <b>Personal Check</b> and <b>Company Watch</b> can find them. Emails are stored masked + hashed and passwords only as a hash. Records already in the database are skipped.</p>
+      <div class="import-row">
+        <input id="imp-source" class="search" placeholder="Leak source name (e.g. ShopLeak2024)" maxlength="100" autocomplete="off">
+        <input id="imp-year" class="search" type="number" min="1990" max="2100" placeholder="Year (optional)">
+        <button class="btn" type="button" id="btn-import">Import to database</button>
+      </div>
+      <p class="imp-msg" id="imp-msg"></p>
+    </div>
+
+    <div class="tiles" id="tiles"></div>
+
+    <div class="card import-card">
+      <div class="card-head"><h3>Send alert emails</h3></div>
+      <p class="imp-help">Each person gets one calm security notice from your Gmail. Emails go out one every 2 seconds. Only send to real people from data you are allowed to use: sending to fake or dead addresses makes Gmail put <b>all</b> your emails in spam.</p>
+      <div class="import-row">
+        <label class="chk"><input type="checkbox" id="al-resend"> Also re-send to people already alerted</label>
+        <input id="al-test" class="search" placeholder="Test mode: send all to this address instead (optional)" autocomplete="off">
+      </div>
+      <div class="import-row" style="margin-top:10px">
+        <button class="btn" type="button" id="btn-send-all">Send alert to everyone</button>
+        <button class="btn ghost hidden" type="button" id="btn-stop">Stop</button>
+      </div>
+      <p class="imp-msg" id="al-msg"></p>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <div class="card-head">
+          <h3 id="chart-title">Records by column</h3>
+          <select id="chart-col" aria-label="Column to group by"></select>
+        </div>
+        <div id="chart"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h3>Records</h3>
+        <div class="table-tools">
+          <input class="search" id="search" placeholder="Search in all columns (except passwords)…" autocomplete="off">
+        </div>
+      </div>
+      <div class="tbl-wrap"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+      <div class="pager">
+        <span id="pg-info"></span>
+        <div><button id="pg-prev" type="button">‹ Prev</button> <button id="pg-next" type="button">Next ›</button></div>
+      </div>
+    </div>
+
+  </section>
+</main>
+
+<!-- Loading overlay -->
+<div class="loading" id="loading" role="status" aria-live="polite">
+  <div class="loader-box">
+    <svg class="eye" id="ld-eye" viewBox="0 0 120 72" aria-hidden="true">
+      <defs><clipPath id="eye-clip"><path d="M6 36 Q60 -14 114 36 Q60 86 6 36 Z"/></clipPath></defs>
+      <g class="lid">
+        <path class="outline" d="M6 36 Q60 -14 114 36 Q60 86 6 36 Z"/>
+        <g clip-path="url(#eye-clip)">
+          <g class="scan">
+            <circle class="iris" cx="60" cy="36" r="16"/>
+            <circle class="ring" cx="60" cy="36" r="11"/>
+            <circle class="pupil" cx="60" cy="36" r="6"/>
+            <circle class="glint" cx="56.5" cy="32.5" r="2"/>
+            <path class="check" d="M52.5 36.5 L58 42 L68 30"/>
+          </g>
+        </g>
+      </g>
+    </svg>
+    <div class="loader-title" id="ld-title">Loading data…</div>
+    <div class="loader-step" id="ld-step"></div>
+    <div class="bar"><span id="ld-bar"></span></div>
+    <div class="pct" id="ld-pct">0%</div>
+  </div>
+</div>
+
+<script>
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+const PASSWORD_RE = /(pass|pwd|secret|كلمة|باسورد)/i;
+const EMAIL_RE = /mail/i;
+const PAGE_SIZE = 100;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const fmt = n => n.toLocaleString("en-US");
+const MAX_IMPORT_BYTES = 8 * 1024 * 1024 * 1024;   // ceiling: 8 GB
+const PREVIEW_CAP = 500000;                         // keep at most this many records in the dashboard preview
+
+let state = { alerts: new Map(), sending: false, headers: [], rows: [], pwCols: new Set(), filtered: [], page: 0, sortCol: -1, sortDir: 1 };
+
+function setProgress(pct, step, title) {
+  pct = Math.max(0, Math.min(100, pct));
+  $("ld-bar").style.width = pct + "%";
+  $("ld-pct").textContent = Math.round(pct) + "%";
+  if (step !== undefined) $("ld-step").textContent = step;
+  if (title !== undefined) $("ld-title").textContent = title;
+}
+function showError(msg) { $("err").textContent = msg; $("err").classList.remove("hidden"); }
+
+// ---------- file reading ----------
+function readFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onprogress = e => { if (e.lengthComputable) setProgress(e.loaded / e.total * 40, `Reading ${fmt(e.loaded)} / ${fmt(e.total)} bytes`); };
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Could not read the file."));
+    reader.readAsText(file, "utf-8");
+  });
+}
+
+function detectDelimiter(firstLine) {
+  const counts = { ",": 0, ";": 0, "\t": 0, "|": 0 };
+  let inQ = false;
+  for (const ch of firstLine) { if (ch === '"') inQ = !inQ; else if (!inQ && ch in counts) counts[ch]++; }
+  return Object.entries(counts).sort((a, b) => b[1] - a[1])[0][1] > 0
+    ? Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0] : ",";
+}
+
+// CSV parser that handles quotes, escaped quotes and newlines inside quotes.
+// Works in chunks so the loading bar keeps moving on big files.
+async function parseCSV(text) {
+  text = text.replace(/^﻿/, "");
+  const delim = detectDelimiter(text.slice(0, text.indexOf("\n") === -1 ? text.length : text.indexOf("\n")));
+  const rows = []; let row = []; let field = ""; let inQ = false;
+  const n = text.length; const CHUNK = 200000;
+  for (let i = 0; i < n; i++) {
+    const c = text[i];
+    if (inQ) {
+      if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else inQ = false; }
+      else field += c;
+    } else if (c === '"') inQ = true;
+    else if (c === delim) { row.push(field); field = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(field); field = "";
+      if (row.length > 1 || row[0] !== "") rows.push(row);
+      row = [];
+    } else field += c;
+    if (i % CHUNK === 0 && i > 0) { setProgress(40 + i / n * 45, `Parsing… ${fmt(rows.length)} rows`); await sleep(0); }
+  }
+  if (field !== "" || row.length) { row.push(field); if (row.length > 1 || row[0] !== "") rows.push(row); }
+  if (!rows.length) throw new Error("The file is empty.");
+  const headers = rows.shift().map((h, i) => h.trim() || `column_${i + 1}`);
+  return { headers, rows: rows.map(r => headers.map((_, i) => (r[i] ?? "").trim())) };
+}
+
+function parseJSON(text) {
+  let data = JSON.parse(text);
+  if (!Array.isArray(data)) {
+    const arr = Object.values(data).find(v => Array.isArray(v));
+    if (!arr) throw new Error("JSON must be an array of objects.");
+    data = arr;
+  }
+  const headers = [...new Set(data.flatMap(o => (o && typeof o === "object") ? Object.keys(o) : []))];
+  if (!headers.length) throw new Error("JSON must be an array of objects.");
+  return { headers, rows: data.map(o => headers.map(h => o?.[h] == null ? "" : String(o[h]))) };
+}
+
+// ---------- pull emails + passwords out of any file ----------
+const EMAIL_FIND = /[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/;
+const TOKEN_SPLIT = /[\t;|,]|\s+/;
+// A password that is already a hash (MD5 / SHA-1 / SHA-256 / SHA-512 / bcrypt) can't be turned back into the password.
+const HASH_RE = /^(?:[a-f0-9]{32}|[a-f0-9]{40}|[a-f0-9]{64}|[a-f0-9]{128}|\$2[aby]?\$\d\d\$[./A-Za-z0-9]{53})$/i;
+const isHash = v => HASH_RE.test(v || "");
+const unquote = s => s.trim().replace(/^["']+|["']+$/g, "");
+function toYear(v) { const n = parseInt(v, 10); return n >= 1990 && n <= 2100 ? n : null; }
+// Turns a Host/URL value into a short source name. Handles plain domains,
+// http(s) links, and app links like android://token@com.app.name/ (new URL
+// can throw on those, so we fall back to a regex that pulls out the host).
+function hostToSource(v) {
+  v = (v || "").trim(); if (!v) return "";
+  let s = v.replace(/^[a-z][a-z0-9+.-]*:(?:\/\/)?/i, "");   // drop scheme (http://, android://, android:, C:)
+  if (s.includes("@")) s = s.slice(s.lastIndexOf("@") + 1);  // app links put the package after an @
+  s = s.split(/[\\/:?#]/)[0].trim().replace(/^www\./i, "");  // cut at the first path/query separator
+  return s.slice(0, 100);
+}
+
+function fromTable(headers, rows) {
+  const find = re => headers.findIndex(h => re.test(h));
+  let ec = find(EMAIL_RE);
+  if (ec < 0) {   // no "email" header: pick the column holding the most emails
+    let best = 0;
+    headers.forEach((_, i) => { const n = rows.slice(0, 200).filter(r => EMAIL_FIND.test(r[i] || "")).length; if (n > best) { best = n; ec = i; } });
+  }
+  const pc = find(PASSWORD_RE);
+  const sc = headers.findIndex(h => /source|breach|site|leak/i.test(h) && !PASSWORD_RE.test(h) && !EMAIL_RE.test(h) && !/year/i.test(h));
+  const yc = find(/year/i);
+  const out = [];
+  for (const r of rows) {
+    let m = ec >= 0 ? (r[ec] || "").match(EMAIL_FIND) : null;
+    if (!m) for (const c of r) { m = (c || "").match(EMAIL_FIND); if (m) break; }
+    if (!m) continue;
+    out.push({ email: m[0], password: pc >= 0 ? (r[pc] || "").trim() : "", source: sc >= 0 ? (r[sc] || "").trim() : "", year: yc >= 0 ? toYear(r[yc]) : null });
+  }
+  return out;
+}
+
+async function fromLines(text) {
+  const lines = text.split(/\r?\n/), out = [];
+  // Labeled blocks:  Login: a@b.com  (next line)  Password: secret   (+ optional URL: line)
+  const LBL_EMAIL = /^\s*(?:login|e-?mail|mail|user(?:name)?|account)\s*[:=]\s*(.*)$/i;
+  const LBL_PW = /^\s*(?:password|passwd|pass|pwd)\s*[:=]\s*(.*)$/i;
+  const LBL_URL = /^\s*(?:url|host|site|website|link)\s*[:=]\s*(.*)$/i;
+  let pending = null, site = "";
+  const hostOf = v => { try { return new URL(/^[a-z]+:\/\//i.test(v) ? v : "http://" + v).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
+  const flush = () => { if (pending) out.push({ email: pending, password: "", source: site, year: null }); pending = null; };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    let lm;
+    if ((lm = LBL_URL.exec(line))) { flush(); site = hostOf(lm[1].trim()); continue; }
+    if ((lm = LBL_EMAIL.exec(line))) { flush(); const em = EMAIL_FIND.exec(lm[1]); pending = em ? em[0] : null; continue; }
+    if ((lm = LBL_PW.exec(line))) {
+      if (pending) { out.push({ email: pending, password: unquote(lm[1]), source: site, year: null }); pending = null; site = ""; }
+      continue;
+    }
+    const m = EMAIL_FIND.exec(line);
+    if (m) {
+      flush();
+      // email:password  /  email|password  /  email,password  /  password:email
+      const rest = line.slice(m.index + m[0].length).replace(/^["']?[\s:;|,]+/, "");
+      const quoted = rest.match(/^"((?:[^"]|"")*)"/);   // "pass,with,commas" in a CSV
+      let pw = quoted ? quoted[1].replace(/""/g, '"') : unquote(rest.split(TOKEN_SPLIT)[0] || "");
+      if (!pw) { const before = line.slice(0, m.index).replace(/[\s:;|,"']+$/, "").split(TOKEN_SPLIT); pw = unquote(before[before.length - 1] || ""); }
+      out.push({ email: m[0], password: pw, source: "", year: null });
+    }
+    if (i % 20000 === 0 && i) { setProgress(40 + i / lines.length * 45, `Scanning… ${fmt(i)} lines, ${fmt(out.length)} emails found`); await sleep(0); }
+  }
+  flush();
+  return { records: out, scanned: lines.filter(l => l.trim()).length };
+}
+
+async function extractRecords(text, isJSON) {
+  text = text.replace(/^﻿/, "");
+  let raw, scanned;
+  if (isJSON) {
+    const p = parseJSON(text); raw = fromTable(p.headers, p.rows); scanned = p.rows.length;
+  } else {
+    const nl = text.indexOf("\n"), first = nl < 0 ? text : text.slice(0, nl);
+    if (!EMAIL_FIND.test(first) && /mail/i.test(first) && /[,;\t|]/.test(first)) {   // a real table with a header row
+      const p = await parseCSV(text); raw = fromTable(p.headers, p.rows); scanned = p.rows.length;
+    } else {
+      ({ records: raw, scanned } = await fromLines(text));
+    }
+  }
+  if (!raw.length) throw new Error("No email addresses were found in this file.");
+  const seen = new Set(), records = [];
+  for (const r of raw) {
+    r.email = r.email.toLowerCase();
+    const key = r.email + "\u0000" + r.password;
+    if (seen.has(key)) continue;
+    seen.add(key); records.push(r);
+  }
+  return { records, scanned, found: raw.length };
+}
+
+// ---------- streaming extraction (reads the file in 8 MB chunks, so a multi-GB file never has to sit in one JS string) ----------
+function splitRow(line, delim) {
+  const fields = []; let f = "", q = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (q) { if (c === '"') { if (line[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === delim) { fields.push(f); f = ""; }
+    else f += c;
+  }
+  fields.push(f); return fields;
+}
+
+// Collects unique email+password records up to PREVIEW_CAP, while still counting every line/email in
+// the whole file. Past the cap it keeps counting but stops storing, so even a 5 GB file stays within
+// a few hundred MB of memory.
+function makeSink() {
+  const seen = new Set(), records = []; let found = 0, truncated = false;
+  return {
+    add(r) {
+      found++;
+      if (truncated) return;
+      r.email = r.email.toLowerCase();
+      const key = r.email + "\u0000" + (r.password || "");
+      if (seen.has(key)) return;
+      if (records.length >= PREVIEW_CAP) { truncated = true; seen.clear(); return; }
+      seen.add(key); records.push(r);
+    },
+    result(scanned) { return { records, scanned, found, truncated }; }
+  };
+}
+
+function makeLineExtractor(sink) {
+  const LBL_EMAIL = /^\s*(?:login|e-?mail|mail|user(?:name)?|account)\s*[:=]\s*(.*)$/i;
+  const LBL_PW = /^\s*(?:password|passwd|pass|pwd)\s*[:=]\s*(.*)$/i;
+  const LBL_HOST = /^\s*(?:url|host|uri|site|website|link|domain|server)\s*[:=]\s*(.*)$/i;
+  const LBL_SOFT = /^\s*(?:soft|software|application|app|browser)\s*[:=]/i;  // starts a stealer-log block
+  // One labeled block becomes one record. Fields may come in ANY order
+  // (Host first or last), and a block ends at a blank line or when a field
+  // that is already set appears again. A line that is just "email:password"
+  // (no label) is its own record, so plain dumps still work.
+  let rec = null, scanned = 0;
+  const flush = () => {
+    if (rec && rec.email) sink.add({ email: rec.email, password: rec.password || "", source: hostToSource(rec.host), year: null });
+    rec = null;
+  };
+  function feed(line) {
+    if (!line.trim()) { flush(); return; }           // blank line ends a block
+    scanned++;
+    let lm;
+    if (LBL_SOFT.test(line)) { flush(); return; }     // "Soft:" starts a new stealer-log block
+    if ((lm = LBL_HOST.exec(line)))  { if (rec && rec.host != null) flush();  rec = rec || {}; rec.host = lm[1].trim(); return; }
+    if ((lm = LBL_EMAIL.exec(line))) { if (rec && rec.email != null) flush(); rec = rec || {}; const em = EMAIL_FIND.exec(lm[1]); rec.email = em ? em[0] : null; return; }
+    if ((lm = LBL_PW.exec(line)))    { if (rec && rec.password != null) flush(); rec = rec || {}; rec.password = unquote(lm[1]); return; }
+    const m = EMAIL_FIND.exec(line);
+    if (m) {
+      flush();                                        // finish any labeled block first
+      const rest = line.slice(m.index + m[0].length).replace(/^["']?[\s:;|,]+/, "");
+      const quoted = rest.match(/^"((?:[^"]|"")*)"/);
+      let pw = quoted ? quoted[1].replace(/""/g, '"') : unquote(rest.split(TOKEN_SPLIT)[0] || "");
+      if (!pw) { const before = line.slice(0, m.index).replace(/[\s:;|,"']+$/, "").split(TOKEN_SPLIT); pw = unquote(before[before.length - 1] || ""); }
+      sink.add({ email: m[0], password: pw, source: "", year: null });
+    }
+  }
+  return { feed, finish: () => { flush(); return sink.result(scanned); } };
+}
+
+function makeTableExtractor(sink) {
+  let headers = null, delim = ",", ec = -1, pc = -1, sc = -1, yc = -1, ecResolved = false;
+  const sample = []; let scanned = 0;
+  function initHeaders(line) {
+    delim = detectDelimiter(line);
+    headers = splitRow(line, delim).map((h, i) => h.trim() || `column_${i + 1}`);
+    const find = re => headers.findIndex(h => re.test(h));
+    ec = find(EMAIL_RE); pc = find(PASSWORD_RE);
+    sc = headers.findIndex(h => /source|breach|site|leak/i.test(h) && !PASSWORD_RE.test(h) && !EMAIL_RE.test(h) && !/year/i.test(h));
+    yc = find(/year/i); ecResolved = ec >= 0;
+  }
+  function pushRow(r) {
+    let m = ec >= 0 ? (r[ec] || "").match(EMAIL_FIND) : null;
+    if (!m) for (const c of r) { m = (c || "").match(EMAIL_FIND); if (m) break; }
+    if (!m) return;
+    sink.add({ email: m[0], password: pc >= 0 ? (r[pc] || "").trim() : "", source: sc >= 0 ? (r[sc] || "").trim() : "", year: yc >= 0 ? toYear(r[yc]) : null });
+  }
+  function resolveEc() {
+    if (ecResolved) return;
+    let best = 0, bi = -1, n = headers ? headers.length : 0;
+    for (let i = 0; i < n; i++) { const k = sample.filter(r => EMAIL_FIND.test(r[i] || "")).length; if (k > best) { best = k; bi = i; } }
+    ec = bi; ecResolved = true; for (const r of sample) pushRow(r); sample.length = 0;
+  }
+  function feed(line) {
+    if (headers === null) { if (line.trim()) initHeaders(line); return; }
+    if (line.trim()) scanned++;
+    const r = splitRow(line, delim).map(x => (x ?? "").trim());
+    if (!ecResolved) { sample.push(r); if (sample.length >= 200) resolveEc(); return; }
+    pushRow(r);
+  }
+  return { feed, finish: () => { resolveEc(); return sink.result(scanned); } };
+}
+
+function chooseExtractor(firstLine, sink) {
+  if (!EMAIL_FIND.test(firstLine) && /mail/i.test(firstLine) && /[,;\t|]/.test(firstLine)) return makeTableExtractor(sink);
+  return makeLineExtractor(sink);
+}
+
+async function streamExtract(file) {
+  if (/\.json$/i.test(file.name)) {   // JSON must be parsed whole
+    let text = await readFile(file);
+    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+    const p = parseJSON(text);
+    const sink = makeSink();
+    for (const r of fromTable(p.headers, p.rows)) sink.add(r);
+    const res = sink.result(p.rows.length);
+    if (!res.records.length) throw new Error("No email addresses were found in this file.");
+    return res;
+  }
+  const total = file.size, CHUNK = 8 * 1024 * 1024, decoder = new TextDecoder("utf-8");
+  const sink = makeSink();
+  let offset = 0, leftover = "", ext = null, first = true;
+  while (offset < total) {
+    const buf = await file.slice(offset, offset + CHUNK).arrayBuffer();
+    offset += CHUNK;
+    const chunk = decoder.decode(buf, { stream: offset < total });
+    let data = leftover + chunk, start = 0, nl;
+    while ((nl = data.indexOf("\n", start)) !== -1) {
+      let line = data.slice(start, nl);
+      if (line.endsWith("\r")) line = line.slice(0, -1);
+      if (first) { ext = chooseExtractor(line, sink); first = false; }
+      ext.feed(line);
+      start = nl + 1;
+    }
+    leftover = data.slice(start);
+    setProgress(Math.min(82, offset / total * 82), `Reading ${fmt(Math.min(offset, total))} / ${fmt(total)} bytes`);
+    await sleep(0);
+  }
+  if (leftover.length) { if (first) { ext = chooseExtractor(leftover, sink); first = false; } ext.feed(leftover); }
+  if (!ext) throw new Error("The file is empty.");
+  const res = ext.finish();
+  if (!res.records.length) throw new Error("No email addresses were found in this file.");
+  return res;
+}
+
+const ALLOWED_EXT = /\.(csv|tsv|txt|json)$/i;
+
+// Loads one file, several files, or a whole folder. Every file is scanned and
+// its records are merged into one dashboard, with duplicates removed ACROSS all
+// of them (same email + password counts once, even from different files).
+async function loadFiles(fileList) {
+  $("err").classList.add("hidden");
+  let files = [...fileList].filter(f => f && f.size > 0 && ALLOWED_EXT.test(f.name));
+  if (!files.length) { showError("No CSV, TSV, TXT or JSON files were found in your selection."); return; }
+  const tooBig = files.filter(f => f.size > MAX_IMPORT_BYTES);
+  files = files.filter(f => f.size <= MAX_IMPORT_BYTES);
+  if (!files.length) { showError("Every selected file is over " + (MAX_IMPORT_BYTES / (1024 ** 3)).toFixed(0) + " GB."); return; }
+
+  $("ld-eye").classList.remove("done");
+  $("loading").classList.add("show");
+  setProgress(0, files.length > 1 ? `Opening ${files.length} files…` : "Opening " + files[0].name, "Loading data…");
+  const started = performance.now();
+  const totalSize = files.reduce((s, f) => s + f.size, 0);
+  const seen = new Set(); const records = [];
+  let scanned = 0, found = 0, truncated = false, failed = 0;
+
+  try {
+    for (let k = 0; k < files.length; k++) {
+      const file = files[k];
+      setProgress(files.length > 1 ? k / files.length * 85 : 0,
+        files.length > 1 ? `File ${k + 1}/${files.length}: ${file.name}` : "Reading " + file.name);
+      let ex;
+      try { ex = await streamExtract(file); }
+      catch (e) { failed++; continue; }   // a file with no emails shouldn't stop the rest
+      scanned += ex.scanned; found += ex.found;
+      if (ex.truncated) truncated = true;
+      for (const r of ex.records) {
+        if (records.length >= PREVIEW_CAP) { truncated = true; break; }
+        const key = r.email + "\u0000" + (r.password || "");
+        if (seen.has(key)) continue;
+        seen.add(key); records.push(r);
+      }
+    }
+    if (!records.length) throw new Error("No email addresses were found in the selected file" + (files.length > 1 ? "s." : "."));
+
+    setProgress(90, "Removing duplicates…");
+    await sleep(80);
+    const hasSrc = records.some(r => r.source), hasYear = records.some(r => r.year);
+    state.records = records;
+    state.headers = ["email", "password", "domain"].concat(hasSrc ? ["source"] : [], hasYear ? ["year"] : []);
+    state.rows = records.map(r => [r.email, r.password, r.email.split("@").pop()]
+      .concat(hasSrc ? [r.source] : [], hasYear ? [r.year == null ? "" : String(r.year)] : []));
+    state.pwCols = new Set([1]);   // the password column is always blurred
+    state.stats = { scanned, found, truncated };
+
+    const folder = (files[0].webkitRelativePath || "").split("/")[0];
+    const label = files.length === 1 ? files[0].name : (folder ? folder + " — " : "") + `${files.length} files`;
+    const srcBase = files.length === 1 ? files[0].name.replace(/\.[^.]+$/, "") : (folder || "import");
+    $("imp-source").value = srcBase.replace(/[^\w.-]+/g, "_").slice(0, 100);
+    $("imp-year").value = ""; $("imp-msg").textContent = ""; $("imp-msg").className = "imp-msg"; $("btn-import").disabled = false;
+    setProgress(95, "Building dashboard…");
+    logUpload(label, records.length);   // adds to the EMAILS UPLOADED board
+    buildDashboard({ name: label + (failed ? ` · ${failed} file(s) had no emails` : ""), size: totalSize });
+
+    const elapsed = performance.now() - started;
+    if (elapsed < 900) await sleep(900 - elapsed);
+    setProgress(100, `${fmt(state.rows.length)} rows ready`, "Done");
+    $("ld-eye").classList.add("done");   // final blink + check mark
+    await sleep(650);
+    $("picker").classList.add("hidden");
+    $("dash").classList.remove("hidden");
+    if (tooBig.length) showError(tooBig.length + " file(s) over " + (MAX_IMPORT_BYTES / (1024 ** 3)).toFixed(0) + " GB were skipped.");
+  } catch (e) {
+    showError("Could not load: " + e.message);
+  } finally {
+    $("loading").classList.remove("show");
+  }
+}
+
+async function loadFile(file) { return loadFiles([file]); }
+
+// ---------- dashboard ----------
+function emailCol() { return state.headers.findIndex(h => EMAIL_RE.test(h)); }
+
+function buildDashboard(file) {
+  $("f-name").textContent = file.name;
+  const szMB = file.size / (1024 * 1024);
+  const sizeTxt = szMB >= 1024 ? (szMB / 1024).toFixed(2) + " GB" : szMB >= 1 ? szMB.toFixed(1) + " MB" : (file.size / 1024).toFixed(1) + " KB";
+  $("f-meta").textContent = `${sizeTxt} · ${fmt(state.rows.length)} rows · ${state.headers.length} columns`
+    + (state.stats.truncated ? ` · very large file — showing the first ${fmt(PREVIEW_CAP)} of ${fmt(state.stats.found)} records` : "");
+
+  // Tiles
+  const ec = emailCol();
+  const withPw = state.rows.filter(r => r[1]).length;
+  const trunc = state.stats.truncated;
+  const tiles = [
+    { num: state.stats.scanned, lbl: "Lines / rows scanned" },
+    { num: state.stats.found, lbl: "Email addresses found" },
+    { num: state.rows.length, lbl: trunc ? "Records in preview" : "Email + password records" },
+    { num: new Set(state.rows.map(r => r[0])).size, lbl: trunc ? "Unique emails (preview)" : "Unique emails" },
+    { num: new Set(state.rows.map(r => r[2])).size, lbl: trunc ? "Domains (preview)" : "Domains" },
+    { num: withPw, lbl: "Records with exposed password", warn: withPw > 0 },
+    { num: state.rows.filter(r => isHash(r[1])).length, lbl: "Passwords stored as a hash (can't be read)" },
+  ];
+  if (!trunc) tiles.push({ num: state.stats.found - state.rows.length, lbl: "Duplicates removed" });
+  const tilesEl = $("tiles"); tilesEl.innerHTML = "";
+  for (const t of tiles) {
+    const d = document.createElement("div"); d.className = "tile" + (t.warn ? " warn" : "");
+    d.innerHTML = `<div class="num"></div><div class="lbl"></div>`;
+    d.querySelector(".num").textContent = fmt(t.num); d.querySelector(".lbl").textContent = t.lbl;
+    tilesEl.appendChild(d);
+  }
+
+  // Chart column options: everything except passwords; add a virtual "domain" column if there's an email column
+  const sel = $("chart-col"); sel.innerHTML = "";
+  const opts = [];
+  state.headers.forEach((h, i) => { if (!state.pwCols.has(i) && i !== ec) opts.push({ v: String(i), t: h }); });
+  for (const o of opts) { const op = document.createElement("option"); op.value = o.v; op.textContent = o.t; sel.appendChild(op); }
+  const preferred = state.headers.findIndex(h => /source|breach|leak_source|site/i.test(h) && !PASSWORD_RE.test(h));
+  sel.value = preferred >= 0 ? String(preferred) : (opts[0]?.v ?? "");
+  renderChart();
+
+  state.sortCol = -1; state.sortDir = 1; $("search").value = "";
+  state.alerts = new Map(); $("al-msg").textContent = ""; $("al-msg").className = "imp-msg";
+  renderHead(); applyFilter();
+  loadAlertStatus();
+}
+
+// ---------- digital counters ----------
+const shown = {};
+function showDigits(id, n) {
+  n = Math.max(0, Math.floor(Number(n) || 0));
+  const s = String(n).padStart(6, "0"), lead = s.length - String(n).length;
+  const el = $(id);
+  el.innerHTML = `<span class="dim">${s.slice(0, lead)}</span>${s.slice(lead)}`;   // digits only, safe
+  if (shown[id] != null && n > shown[id]) { el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); }
+  shown[id] = n;
+}
+function showCount(c) {
+  if (!c) return;
+  showDigits("counter-digits", c.alerts + c.tests);
+  $("counter-sub").textContent = c.tests ? `${fmt(c.alerts)} to people · ${fmt(c.tests)} test` : "";
+}
+function showUploads(c) {
+  if (!c) return;
+  showDigits("up-digits", c.emails);
+  $("up-sub").textContent = `${fmt(c.files)} file${c.files === 1 ? "" : "s"} · ${fmt(c.saved)} saved in database`;
+}
+async function refreshCount() {
+  try { const r = await fetch("/alert-count"); if (r.ok) showCount(await r.json()); } catch (e) {}
+  try { const r = await fetch("/upload-count"); if (r.ok) showUploads(await r.json()); } catch (e) {}
+}
+// Called after each file loads: sends only the file name and the number of emails, never the emails.
+async function logUpload(name, emails) {
+  try {
+    const r = await fetch("/log-upload", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ file_name: name, emails }) });
+    if (r.ok) showUploads(await r.json());
+  } catch (e) {}
+}
+refreshCount();
+setInterval(refreshCount, 15000);   // also picks up alerts sent by the scheduled scripts
+
+// ---------- alert emails ----------
+function fmtWhen(iso) { return iso.replace("T", " ").slice(0, 16); }
+
+async function api(path, body) {
+  const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || `server error ${res.status}`);
+  return data;
+}
+
+async function loadAlertStatus() {
+  const emails = [...new Set(state.rows.map(r => r[0]))];
+  try {
+    for (let i = 0; i < emails.length; i += 5000) {
+      const data = await api("/alert-status", { emails: emails.slice(i, i + 5000) });
+      for (const [e, at] of Object.entries(data.last_alert)) if (at) state.alerts.set(e, at);
+      if (!data.gmail_configured) { $("al-msg").className = "imp-msg bad"; $("al-msg").textContent = "Gmail is not set up: add GMAIL_ADDRESS and GMAIL_APP_PASSWORD to .env next to the program, then restart it."; }
+    }
+    renderBody();
+  } catch (e) { /* page opened without the server: alert buttons just won't work */ }
+}
+
+function recordFor(ri) {
+  const r = state.records[ri];
+  return { email: r.email, source: r.source || $("imp-source").value.trim() || null, year: r.year ?? toYear($("imp-year").value), test_to: $("al-test").value.trim() || null };
+}
+
+async function sendOne(ri, btn) {
+  const msg = $("al-msg");
+  btn.disabled = true; btn.textContent = "Sending…";
+  try {
+    const data = await api("/send-alert", recordFor(ri));
+    if (data.notified_at) state.alerts.set(state.records[ri].email, data.notified_at);
+    showCount(data.counts);
+    msg.className = "imp-msg ok";
+    msg.textContent = data.test ? `Test alert for ${state.records[ri].email} sent to ${$("al-test").value.trim()}.` : `Alert sent to ${state.records[ri].email}.`;
+  } catch (e) {
+    msg.className = "imp-msg bad"; msg.textContent = `Could not send to ${state.records[ri].email}: ${e.message}`;
+  }
+  renderBody();
+}
+
+let confirmArmed = false, stopRequested = false;
+$("btn-send-all").onclick = async () => {
+  const msg = $("al-msg"), btn = $("btn-send-all");
+  const resend = $("al-resend").checked, test = $("al-test").value.trim();
+  // one row per person (first record of each email)
+  const seen = new Set(), targets = [];
+  state.rows.forEach((r, ri) => { if (!seen.has(r[0])) { seen.add(r[0]); if (resend || !state.alerts.has(r[0])) targets.push(ri); } });
+  const skipped = seen.size - targets.length;
+  if (!targets.length) { msg.className = "imp-msg"; msg.textContent = `Everyone here was already alerted (${fmt(skipped)}). Tick "Also re-send" to send again.`; return; }
+  if (!confirmArmed) {   // first click only explains, second click sends
+    confirmArmed = true; btn.textContent = `Confirm: send ${fmt(targets.length)} email(s)`;
+    msg.className = "imp-msg";
+    msg.textContent = (test ? `TEST MODE: all ${fmt(targets.length)} alerts go to ${test}. ` : `This emails ${fmt(targets.length)} people`) +
+      (skipped ? ` (${fmt(skipped)} already alerted, skipped).` : ".") + ` About ${Math.ceil(targets.length * 2 / 60)} min. Click again to start.`;
+    setTimeout(() => { if (confirmArmed && !state.sending) { confirmArmed = false; btn.textContent = "Send alert to everyone"; } }, 15000);
+    return;
+  }
+  confirmArmed = false; state.sending = true; stopRequested = false;
+  btn.disabled = true; btn.textContent = "Sending…"; $("btn-stop").classList.remove("hidden");
+  let sent = 0, failed = 0, lastErr = "";
+  for (const ri of targets) {
+    if (stopRequested) break;
+    msg.className = "imp-msg"; msg.textContent = `Sending ${fmt(sent + failed + 1)} / ${fmt(targets.length)}… (${fmt(failed)} failed)`;
+    try {
+      const data = await api("/send-alert", recordFor(ri));
+      if (data.notified_at) state.alerts.set(state.records[ri].email, data.notified_at);
+    showCount(data.counts);
+      sent++;
+    } catch (e) {
+      failed++; lastErr = e.message;
+      if (/not set up|refused/i.test(e.message) && sent === 0) break;   // Gmail itself is broken: stop early
+    }
+    if ((sent + failed) % 10 === 0) renderBody();
+  }
+  state.sending = false; btn.disabled = false; btn.textContent = "Send alert to everyone"; $("btn-stop").classList.add("hidden");
+  renderBody();
+  msg.className = failed ? "imp-msg bad" : "imp-msg ok";
+  msg.textContent = `${stopRequested ? "Stopped. " : "Done. "}${fmt(sent)} sent` + (failed ? `, ${fmt(failed)} failed (${lastErr})` : "") + (skipped ? `, ${fmt(skipped)} skipped (already alerted)` : "") + ".";
+};
+$("btn-stop").onclick = () => { stopRequested = true; };
+
+function renderChart() {
+  const v = $("chart-col").value, chart = $("chart");
+  chart.innerHTML = "";
+  if (!v) { chart.textContent = "No columns to group by."; return; }
+  const ec = emailCol();
+  const key = v === "__domain" ? r => (r[ec].split("@")[1] || "").toLowerCase() : r => r[+v];
+  const counts = new Map();
+  for (const r of state.rows) { const k = key(r) || "(empty)"; counts.set(k, (counts.get(k) || 0) + 1); }
+  let entries = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  const TOP = 10;
+  if (entries.length > TOP) {
+    const rest = entries.slice(TOP).reduce((s, e) => s + e[1], 0);
+    entries = entries.slice(0, TOP).concat([[`Other (${entries.length - TOP})`, rest]]);
+  }
+  const max = Math.max(...entries.map(e => e[1]));
+  const label = $("chart-col").selectedOptions[0]?.textContent || "";
+  $("chart-title").textContent = `Records by ${label}`;
+  for (const [name, count] of entries) {
+    const row = document.createElement("div"); row.className = "hbar";
+    row.title = `${name}: ${fmt(count)} record(s) (${(count / state.rows.length * 100).toFixed(1)}%)`;
+    row.innerHTML = `<span class="name"></span><div class="track"><div class="fill"></div></div><span class="val"></span>`;
+    row.querySelector(".name").textContent = name;
+    row.querySelector(".fill").style.width = (count / max * 100) + "%";
+    row.querySelector(".val").textContent = fmt(count);
+    chart.appendChild(row);
+  }
+}
+
+function renderHead() {
+  const tr = document.createElement("tr");
+  const th0 = document.createElement("th"); th0.textContent = "#"; tr.appendChild(th0);
+  state.headers.forEach((h, i) => {
+    const th = document.createElement("th");
+    th.textContent = h + (state.sortCol === i ? (state.sortDir === 1 ? " ▲" : " ▼") : "");
+    if (state.pwCols.has(i)) { th.className = "pw"; th.title = "Sensitive column — hover a cell to reveal"; }
+    else th.title = "Click to sort";
+    th.onclick = () => { if (state.pwCols.has(i)) return; state.sortDir = state.sortCol === i ? -state.sortDir : 1; state.sortCol = i; renderHead(); applyFilter(); };
+    tr.appendChild(th);
+  });
+  for (const t of ["Last alert", ""]) { const th = document.createElement("th"); th.textContent = t; th.style.cursor = "default"; tr.appendChild(th); }
+  const thead = $("tbl").tHead; thead.innerHTML = ""; thead.appendChild(tr);
+}
+
+function applyFilter() {
+  const q = $("search").value.trim().toLowerCase();
+  let idx = state.rows.map((_, i) => i);
+  if (q) idx = idx.filter(i => state.rows[i].some((c, j) => !state.pwCols.has(j) && c.toLowerCase().includes(q)));
+  if (state.sortCol >= 0) {
+    const c = state.sortCol, d = state.sortDir;
+    idx.sort((a, b) => {
+      const x = state.rows[a][c], y = state.rows[b][c];
+      const nx = Number(x), ny = Number(y);
+      if (x !== "" && y !== "" && !isNaN(nx) && !isNaN(ny)) return (nx - ny) * d;
+      return x.localeCompare(y) * d;
+    });
+  }
+  state.filtered = idx; state.page = 0; renderBody();
+}
+
+function renderBody() {
+  const tbody = $("tbl").tBodies[0]; tbody.innerHTML = "";
+  const start = state.page * PAGE_SIZE, slice = state.filtered.slice(start, start + PAGE_SIZE);
+  const frag = document.createDocumentFragment();
+  for (const ri of slice) {
+    const tr = document.createElement("tr");
+    const tdn = document.createElement("td"); tdn.className = "rownum"; tdn.textContent = ri + 1; tr.appendChild(tdn);
+    state.rows[ri].forEach((val, j) => {
+      const td = document.createElement("td");
+      if (state.pwCols.has(j)) {
+        if (val && isHash(val)) {
+          const s = document.createElement("span");
+          s.className = "hashed"; s.textContent = "hash · " + val.slice(0, 10) + "…"; s.title = "This file has the password's hash, not the password itself: " + val;
+          td.appendChild(s);
+        } else if (val) {
+          const s = document.createElement("span");
+          s.className = "secret"; s.textContent = val; s.tabIndex = 0;   // tab-focus also reveals (keyboard users)
+          s.setAttribute("aria-label", "Hidden password, hover or focus to reveal");
+          td.appendChild(s);
+        } else { td.innerHTML = '<span class="empty">—</span>'; }
+      } else {
+        td.textContent = val;   // textContent: file content can never run as HTML
+        if (!val) td.innerHTML = '<span class="empty">—</span>';
+      }
+      tr.appendChild(td);
+    });
+    const email = state.rows[ri][0], at = state.alerts.get(email);
+    const tdw = document.createElement("td"); tdw.className = "when" + (at ? "" : " never"); tdw.textContent = at ? fmtWhen(at) : "Never";
+    const tdb = document.createElement("td"); const b = document.createElement("button");
+    b.className = "al-btn"; b.type = "button"; b.textContent = at ? "Send again" : "Send alert";
+    b.onclick = () => sendOne(ri, b);
+    tdb.appendChild(b); tr.append(tdw, tdb);
+    frag.appendChild(tr);
+  }
+  tbody.appendChild(frag);
+  const total = state.filtered.length, pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  $("pg-info").textContent = total
+    ? `Showing ${fmt(start + 1)}–${fmt(Math.min(start + PAGE_SIZE, total))} of ${fmt(total)} rows · page ${state.page + 1}/${pages}`
+    : "No rows match your search.";
+  $("pg-prev").disabled = state.page === 0;
+  $("pg-next").disabled = state.page >= pages - 1;
+}
+
+// ---------- events ----------
+// The dashboard runs inside an iframe, where window.pywebview is not injected —
+// so reach the app's native-dialog bridge through the parent/top window too.
+function pyApi() {
+  for (const w of [window, window.parent, window.top]) {
+    try { if (w && w.pywebview && w.pywebview.api && w.pywebview.api.pick_folder) return w.pywebview.api; } catch (_) {}
+  }
+  return null;
+}
+// CHOOSE DATA opens a small menu: a whole folder, or specific files.
+async function pickFolder() {
+  const api = pyApi();
+  if (api) { let p = ""; try { p = await api.pick_folder(); } catch (_) {} if (p) importData({ path: p }); }
+  else { const t = prompt("Paste the full folder path:"); if (t && t.trim()) importData({ path: t.trim() }); }
+}
+async function pickFiles() {
+  const api = pyApi();
+  if (api && api.pick_files) {
+    let r = ""; try { r = await api.pick_files(); } catch (_) {}
+    const paths = (r || "").split("\n").map(s => s.trim()).filter(Boolean);
+    if (paths.length) importData({ files: paths });
+  } else { $("file").click(); }   // browser fallback: preview files
+}
+$("btn-choose").onclick = e => { e.stopPropagation(); $("choose-menu").classList.toggle("hidden"); };
+$("opt-folder").onclick = e => { e.stopPropagation(); $("choose-menu").classList.add("hidden"); pickFolder(); };
+$("opt-files").onclick  = e => { e.stopPropagation(); $("choose-menu").classList.add("hidden"); pickFiles(); };
+document.addEventListener("click", () => { const m = $("choose-menu"); if (m) m.classList.add("hidden"); });
+$("drop").onclick = () => $("btn-choose").click();
+$("drop").onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("btn-choose").click(); } };
+$("file").onchange = e => { if (e.target.files.length) loadFiles(e.target.files); e.target.value = ""; };
+
+// Folder import runs on the backend (this computer), so it works no matter what
+// the app window's file dialog supports. It reads every file in the folder.
+async function importData(body) {
+  const msg = $("pick-msg");
+  msg.className = "imp-msg"; msg.textContent = "";
+  $("ld-eye").classList.remove("done");
+  $("loading").classList.add("show");
+  setProgress(35, "Reading files on this computer…", "Importing folder…");
+  try {
+    const res = await fetch("/import-folder", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || `server error ${res.status}`);
+    setProgress(100, "Done", "Importing folder…");
+    $("ld-eye").classList.add("done");
+    await sleep(500);
+    const summary = `Imported from ${fmt(data.files)} file(s): ${fmt(data.added)} added, ${fmt(data.already_existed)} already saved`
+      + (data.invalid ? `, ${fmt(data.invalid)} invalid` : "") + `. The database now has ${fmt(data.total_records)} records.`;
+    const recs = data.preview || [];
+    if (recs.length) {
+      // Open the dashboard on the imported data, same as choosing files.
+      const hasSrc = recs.some(r => r.source);
+      state.records = recs;
+      state.headers = ["email", "password", "domain"].concat(hasSrc ? ["source"] : []);
+      state.rows = recs.map(r => [r.email, r.password, r.email.split("@").pop()].concat(hasSrc ? [r.source] : []));
+      state.pwCols = new Set([1]);
+      state.stats = { scanned: data.found, found: data.found, truncated: !!data.preview_truncated };
+      logUpload("Folder import", data.found);
+      buildDashboard({ name: `Folder import · ${fmt(data.files)} file(s)`, size: 0 });
+      $("picker").classList.add("hidden");
+      $("dash").classList.remove("hidden");
+      $("btn-import").disabled = true;            // already saved by the folder import
+      $("imp-msg").className = "imp-msg ok";
+      $("imp-msg").textContent = summary + (data.preview_truncated ? ` Showing the first ${fmt(recs.length)} of ${fmt(data.found)} records.` : "");
+    } else {
+      msg.className = "imp-msg ok";
+      msg.textContent = summary;
+    }
+    refreshCount();
+  } catch (e) {
+    msg.className = "imp-msg bad";
+    msg.textContent = "Folder import failed: " + e.message;
+  } finally {
+    $("loading").classList.remove("show");
+  }
+}
+["dragenter", "dragover"].forEach(ev => $("drop").addEventListener(ev, e => { e.preventDefault(); $("drop").classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => $("drop").addEventListener(ev, e => { e.preventDefault(); $("drop").classList.remove("over"); }));
+$("drop").addEventListener("drop", e => { if (e.dataTransfer.files.length) loadFiles(e.dataTransfer.files); });
+$("btn-other").onclick = () => $("file").click();
+$("chart-col").onchange = renderChart;
+$("btn-import").onclick = async () => {
+  const msg = $("imp-msg"), btn = $("btn-import");
+  const source = $("imp-source").value.trim(), year = toYear($("imp-year").value);
+  if (!source) { msg.className = "imp-msg bad"; msg.textContent = "Type a leak source name first."; return; }
+  const recs = state.records, BATCH = 5000;
+  let added = 0, existed = 0, invalid = 0, total = null;
+  btn.disabled = true; msg.className = "imp-msg";
+  try {
+    for (let i = 0; i < recs.length; i += BATCH) {
+      msg.textContent = `Importing… ${fmt(Math.min(i + BATCH, recs.length))} / ${fmt(recs.length)}`;
+      const body = { default_source: source, default_year: year,
+        records: recs.slice(i, i + BATCH).map(r => ({ email: r.email, password: r.password || null, source: r.source || null, year: r.year })) };
+      const res = await fetch("/import-records", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || `server error ${res.status}`);
+      added += data.added; existed += data.already_existed; invalid += data.invalid; total = data.total_records;
+    }
+    msg.className = "imp-msg ok";
+    msg.textContent = `Done: ${fmt(added)} added, ${fmt(existed)} already in the database` + (invalid ? `, ${fmt(invalid)} invalid emails skipped` : "") + `. The database now has ${fmt(total)} records.`;
+    try { parent !== window && parent.checkApiStatus && parent.checkApiStatus(); } catch (e) {}
+  } catch (e) {
+    msg.className = "imp-msg bad"; msg.textContent = "Import failed: " + e.message;
+  } finally { btn.disabled = false; refreshCount(); }
+};
+let searchTimer; $("search").oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(applyFilter, 150); };
+$("pg-prev").onclick = () => { state.page--; renderBody(); };
+$("pg-next").onclick = () => { state.page++; renderBody(); };
+</script>
+</body>
+</html>

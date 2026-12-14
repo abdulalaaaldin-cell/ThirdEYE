@@ -1,0 +1,32 @@
+# --- secrets ---
+.env
+*.env
+!env_example.txt
+
+# --- breach data / databases (never publish real data) ---
+*.db
+*.sqlite
+*.sqlite3
+*_backup_before_migration.db
+known_emails.txt
+records_input.txt
+records_input.csv
+domain_contacts.csv
+sample_leaks.csv
+
+# --- build / runtime artifacts ---
+dist/
+build/
+__pycache__/
+*.pyc
+*.spec.bak
+.venv/
+venv/
+env/
+
+# --- large media (demo video) ---
+presentation/*.mp4
+
+# --- OS ---
+Thumbs.db
+.DS_Store
