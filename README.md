@@ -8,6 +8,10 @@
   </tr>
 </table>
 
+### Live Folder Parsing (0–100% Progress)
+![ThirdEYE Live Folder Parsing — 79% (61,630 / 74,087 files)](assets/screenshot_progress.png)
+
+### Data Dashboard & Import Summary
 ![ThirdEYE Data Dashboard — 74,087 files parsed](assets/screenshot_parsing.png)
 
 ## Key Features
