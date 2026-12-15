@@ -1,6 +1,6 @@
 import os
 from config import DEMO_MODE, RESOURCE_DIR  # also loads .env
-from db import get_connection, insert_leak, hash_email
+from db import get_connection, insert_leak, hash_email, hash_password, mask_email
 from config import KNOWN_EMAILS_PATH
 
 from fastapi import FastAPI, Query, HTTPException, Request
@@ -235,6 +235,22 @@ _LBL_HOST = re.compile(r"^\s*(?:url|host|uri|site|website|link|domain|server)\s*
 # even when there is no blank line between them.
 _LBL_SOFT = re.compile(r"^\s*(?:soft|software|application|app|browser)\s*[:=]", re.I)
 _TOKEN_SPLIT = re.compile(r"[\t;|,]|\s+")
+_DASH_ONLY_PW = re.compile(r"^[-–—_\s]+$")
+_TG_NOISE = re.compile(r"[-+]*\s*(?:t\.me|https?://t\.me|Telegram:).*", re.I)
+# Stealer-log files that never hold email/password credentials (cookies, history, etc.)
+_SKIP_TXT_KW = (
+    "cookie", "autofill", "history", "bookmark", "download",
+    "installed", "process", "clipboard", "domaindetect",
+    "userinformation", "system_info", "credit", "wallet",
+)
+
+
+def _clean_password(pw: Optional[str]) -> str:
+    """Drop empty or dash-only placeholder passwords (e.g. '-', '--', '---')."""
+    pw = (pw or "").strip().strip("\"'")
+    if not pw or _DASH_ONLY_PW.match(pw):
+        return ""
+    return pw
 
 
 def _read_text_file(path):
@@ -269,13 +285,15 @@ def _extract_records(text):
 
     def flush():
         if cur.get("email"):
-            out.append((cur["email"], cur.get("password", ""), _host_to_source(cur.get("host", ""))))
+            out.append((cur["email"], _clean_password(cur.get("password", "")), _host_to_source(cur.get("host", ""))))
         cur.clear()
 
     for raw in text.splitlines():
         line = raw.rstrip("\r\n")
         if not line.strip():
             flush()
+            continue
+        if "@" not in line and ":" not in line and "=" not in line:
             continue
         if _LBL_SOFT.match(line):     # "Soft:" begins a new stealer-log block
             flush()
@@ -290,24 +308,25 @@ def _extract_records(text):
         if m:
             if "email" in cur:
                 flush()
-            em = _EMAIL_FIND.search(m.group(1))
+            cleaned_login = _TG_NOISE.sub("", m.group(1)).strip()
+            em = _EMAIL_FIND.search(cleaned_login)
             cur["email"] = em.group(0) if em else None
             continue
         m = _LBL_PW.match(line)
         if m:
             if "password" in cur:
                 flush()
-            cur["password"] = m.group(1).strip().strip("\"'")
+            cur["password"] = _clean_password(m.group(1))
             continue
         em = _EMAIL_FIND.search(line)
         if em:
             flush()
             rest = line[em.end():].lstrip(" :;|,\"'")
-            pw = _TOKEN_SPLIT.split(rest)[0].strip().strip("\"'") if rest else ""
+            pw = _TOKEN_SPLIT.split(rest)[0] if rest else ""
             if not pw:
                 before = _TOKEN_SPLIT.split(line[:em.start()].rstrip(" :;|,\"'"))
-                pw = before[-1].strip().strip("\"'") if before else ""
-            out.append((em.group(0), pw, ""))
+                pw = before[-1] if before else ""
+            out.append((em.group(0), _clean_password(pw), ""))
     flush()
     return out
 
@@ -509,88 +528,164 @@ class FolderImport(BaseModel):
     year: Optional[int] = None
 
 
+_import_progress = {
+    "active": False,
+    "pct": 0,
+    "stage": "",
+    "files_done": 0,
+    "files_total": 0,
+    "found": 0,
+    "added": 0,
+}
+
+
+@app.get("/import-progress")
+def get_import_progress():
+    return dict(_import_progress)
+
+
 @app.post("/import-folder")
 def import_folder(body: FolderImport, request: Request):
     """
-    Desktop only: reads every CSV/TSV/TXT/JSON file in a folder ON THIS COMPUTER
-    (and its subfolders), pulls out email/password/source records and saves them to
-    leaks.db. Emails are stored masked + hashed and passwords only as SHA-256. No
-    alert emails are sent. Only the app's own window may call this.
+    Desktop only: reads CSV/TSV/TXT/JSON files in a folder ON THIS COMPUTER
+    (and its subfolders), cleans dash-only passwords, deduplicates (email + password)
+    and saves to leaks.db. Only the app's own window may call this.
     """
     _require_same_origin(request)
-    if body.files:
-        # Specific files the user picked (not a whole folder).
-        files = []
-        for f in body.files:
-            f = (f or "").strip().strip('"')
-            if f and os.path.isfile(f) and os.path.splitext(f)[1].lower() in _FOLDER_EXT:
-                files.append(f)
-            if len(files) > 20000:
-                raise HTTPException(status_code=413, detail="Too many files selected (over 20,000)")
-        if not files:
-            raise HTTPException(status_code=400, detail="No CSV, TSV, TXT or JSON files were selected")
-    else:
-        folder = (body.path or "").strip().strip('"')
-        if not folder or not os.path.isdir(folder):
-            raise HTTPException(status_code=400, detail="That folder was not found on this computer")
-        files = []
-        for dirpath, _dirs, names in os.walk(folder):
-            for n in names:
-                if os.path.splitext(n)[1].lower() in _FOLDER_EXT:
+    _import_progress.update({"active": True, "pct": 0, "stage": "Scanning folder…", "files_done": 0, "files_total": 0, "found": 0, "added": 0})
+    try:
+        if body.files:
+            # Specific files the user picked (not a whole folder).
+            files = []
+            for f in body.files:
+                f = (f or "").strip().strip('"')
+                if f and os.path.isfile(f) and os.path.splitext(f)[1].lower() in _FOLDER_EXT:
+                    files.append(f)
+            if not files:
+                raise HTTPException(status_code=400, detail="No CSV, TSV, TXT or JSON files were selected")
+        else:
+            folder = (body.path or "").strip().strip('"')
+            if not folder or not os.path.isdir(folder):
+                raise HTTPException(status_code=400, detail="That folder was not found on this computer")
+            files = []
+            for dirpath, _dirs, names in os.walk(folder):
+                for n in names:
+                    ext = os.path.splitext(n)[1].lower()
+                    if ext not in _FOLDER_EXT:
+                        continue
+                    if ext == ".txt":
+                        n_low = n.lower()
+                        if any(kw in n_low for kw in _SKIP_TXT_KW):
+                            continue
                     files.append(os.path.join(dirpath, n))
-                if len(files) > 20000:
-                    raise HTTPException(status_code=413, detail="Too many files in that folder (over 20,000)")
-        if not files:
-            raise HTTPException(status_code=400, detail="No CSV, TSV, TXT or JSON files in that folder")
+            if not files:
+                raise HTTPException(status_code=400, detail="No CSV, TSV, TXT or JSON files in that folder")
 
-    default_source = (body.source or "").strip()[:100]
-    added = duplicates = invalid = read_errors = found = 0
-    seen = set()
-    new_emails = []
-    preview = []                       # capped list so the dashboard can show a table
-    prev_seen = set()
-    PREVIEW_CAP = 100000
-    conn = get_connection()
-    cur = conn.cursor()
-    for fp in files:
-        try:
-            text = _read_text_file(fp)
-        except OSError:
-            read_errors += 1
-            continue
-        file_src = default_source or os.path.splitext(os.path.basename(fp))[0][:100]
-        for email, pw, src in _extract_records(text):
-            email = email.strip().lower()
-            if len(email) > 254 or not _EMAIL_OK.match(email):
-                invalid += 1
+        total_files = len(files)
+        _import_progress.update({"pct": 5, "stage": f"Found {total_files:,} file(s)…", "files_total": total_files})
+
+        default_source = (body.source or "").strip()[:100]
+        added = duplicates = invalid = read_errors = found = 0
+        new_emails = []
+        preview = []                       # capped list so the dashboard can show a table
+        prev_seen = set()
+        PREVIEW_CAP = 100000
+        conn = get_connection()
+        cur = conn.cursor()
+        # Load existing keys once into RAM for O(1) deduplication (avoids per-row SQLite SELECTs)
+        existing_src = set()
+        existing_pw = set()
+        for eh, ph, src in cur.execute("SELECT email_sha256, password_sha256, leak_source FROM leaks"):
+            existing_src.add((eh, src))
+            if ph:
+                existing_pw.add((eh, ph))
+        rows_to_insert = []
+        for idx, fp in enumerate(files, 1):
+            try:
+                text = _read_text_file(fp)
+            except OSError:
+                read_errors += 1
+                _import_progress.update({
+                    "files_done": idx,
+                    "pct": 5 + int((idx / total_files) * 90),
+                    "stage": f"Parsing file {idx:,} / {total_files:,} ({found:,} emails found)…",
+                })
                 continue
-            found += 1
-            source = (src or file_src)[:100]
-            # preview: unique by email+password+source, up to the cap
-            pkey = (email, pw, source)
-            if pkey not in prev_seen and len(preview) < PREVIEW_CAP:
-                prev_seen.add(pkey)
-                preview.append({"email": email, "password": pw, "source": source})
-            key = (email, source)
-            if key in seen:
-                duplicates += 1
-                continue
-            seen.add(key)
-            if insert_leak(cur, email, pw or None, source, body.year):
+            file_src = default_source or os.path.splitext(os.path.basename(fp))[0][:100]
+            for email, pw, src in _extract_records(text):
+                email = email.strip().lower()
+                if len(email) > 254 or not _EMAIL_OK.match(email):
+                    invalid += 1
+                    continue
+                pw = _clean_password(pw)
+                found += 1
+                source = (src or file_src)[:100]
+                eh = hash_email(email)
+                ph = hash_password(pw) if pw else None
+                if ph:
+                    ep_key = (eh, ph)
+                    if ep_key in existing_pw:
+                        duplicates += 1
+                        continue
+                    existing_pw.add(ep_key)
+                src_key = (eh, source)
+                if src_key in existing_src:
+                    duplicates += 1
+                    continue
+                existing_src.add(src_key)
+                # preview: unique by email+password+source, up to the cap
+                pkey = (email, pw, source)
+                if pkey not in prev_seen and len(preview) < PREVIEW_CAP:
+                    prev_seen.add(pkey)
+                    preview.append({"email": email, "password": pw, "source": source})
+                masked, domain = mask_email(email)
+                rows_to_insert.append((masked, eh, ph, source, body.year, domain))
                 added += 1
                 new_emails.append(email)
-            else:
-                duplicates += 1
+            _import_progress.update({
+                "files_done": idx,
+                "found": found,
+                "added": added,
+                "pct": 5 + int((idx / total_files) * 90),
+                "stage": f"Parsing file {idx:,} / {total_files:,} ({found:,} emails found)…",
+            })
+        _import_progress.update({"pct": 96, "stage": "Saving to database…"})
+        if rows_to_insert:
+            cur.executemany(
+                "INSERT OR IGNORE INTO leaks (email_masked, email_sha256, password_sha256, leak_source, leak_year, domain) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                rows_to_insert,
+            )
+        conn.commit()
+        total = cur.execute("SELECT COUNT(*) FROM leaks").fetchone()[0]
+        conn.close()
+        if new_emails:
+            with open(KNOWN_EMAILS_PATH, "a", encoding="utf-8") as f:
+                for e in new_emails:
+                    f.write(f"{hash_email(e)},{e}\n")
+        _import_progress.update({"pct": 100, "stage": "Done", "found": found, "added": added})
+        return {"files": len(files), "added": added, "already_existed": duplicates,
+                "invalid": invalid, "read_errors": read_errors, "total_records": total,
+                "found": found, "preview": preview, "preview_truncated": found > len(preview)}
+    finally:
+        _import_progress["active"] = False
+
+
+@app.post("/clear-database")
+def clear_database(request: Request):
+    """Desktop only: wipes leaks, upload_log, alert_log, and notified_emails from leaks.db."""
+    _require_same_origin(request)
+    conn = get_connection()
+    cur = conn.cursor()
+    for tbl in ("leaks", "upload_log", "alert_log", "notified_emails"):
+        cur.execute(f"DELETE FROM {tbl}")
+    cur.execute("DELETE FROM sqlite_sequence WHERE name IN ('leaks', 'upload_log', 'alert_log')")
     conn.commit()
-    total = cur.execute("SELECT COUNT(*) FROM leaks").fetchone()[0]
     conn.close()
-    if new_emails:
-        with open(KNOWN_EMAILS_PATH, "a", encoding="utf-8") as f:
-            for e in new_emails:
-                f.write(f"{hash_email(e)},{e}\n")
-    return {"files": len(files), "added": added, "already_existed": duplicates,
-            "invalid": invalid, "read_errors": read_errors, "total_records": total,
-            "found": found, "preview": preview, "preview_truncated": found > len(preview)}
+    if os.path.exists(KNOWN_EMAILS_PATH):
+        with open(KNOWN_EMAILS_PATH, "w", encoding="utf-8") as f:
+            f.write("")
+    return {"cleared": True, "total_records": 0}
 
 
 class UrlCheck(BaseModel):

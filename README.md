@@ -1,129 +1,69 @@
-# ThirdEYE — Breach Intelligence Platform (Graduation Project)
+<table>
+  <tr>
+    <td><img src="assets/logo.png" alt="ThirdEYE" width="110"></td>
+    <td>
+      <h1>ThirdEYE — Breach Intelligence &amp; Data Parsing Platform</h1>
+      <p>Local-first breach intelligence desktop app &amp; FastAPI backend for parsing credential dumps, checking exposed emails/domains/passwords, and sending verified breach alerts — running strictly on <code>127.0.0.1</code>.</p>
+    </td>
+  </tr>
+</table>
 
-## Files
+![ThirdEYE Data Dashboard — 74,087 files parsed](assets/screenshot_parsing.png)
+
+## Key Features
+
+- **Personal Check (`index.html`):** Verify email ownership via a 6-digit code (with rate-limiting, max 5 attempts, and demo mode fallback) and check if the email appears in `leaks.db`.
+- **Company Watch:** Search exposed accounts by corporate domain (`@company.com`) and configure domain-level security contacts (`domain_contacts.csv`).
+- **Password Audit:** Check password exposure safely using **k-anonymity** against the Pwned Passwords API without sending plaintext passwords.
+- **Link Check (`url_check.py`):** Offline phishing/risk scoring (`Low` / `Medium` / `High`) for suspicious URLs without opening them.
+- **Data Dashboard (`dashboard.html`):**
+  - **Unlimited Folder Parsing (`CHOOSE DATA`):** Recursively scans folders and subfolders for `.txt`, `.csv`, `.tsv`, and `.json` files (supports `Login / Password / Host` stealer-log blocks, `email:password` lines, and structured tables) with a **live 0–100% progress bar**.
+  - **Smart Filtering &amp; Cleanup:** Skips non-credential stealer noise (`Cookies`, `Autofills`, `History`, `System`, etc.), strips Telegram promo noise, ignores dash-only placeholder passwords (`-`, `--`, `---`), and deduplicates records by `(email + password)` and `(email + source)`.
+  - **Privacy &amp; Clear Database:** Emails are stored masked + SHA-256 hashed, passwords are stored **only as SHA-256 hashes** (blurred in preview until hover), and the **Clear** button lets you wipe `leaks.db` back to `0` at any time.
+
+## Project Structure
 
 | File | Purpose |
 |---|---|
-| main.py | FastAPI backend — all API endpoints |
-| app.py | Desktop launcher: splash screen + backend + app window (pywebview) |
-| build.bat / ThirdEYE.spec | One-click Windows build of ThirdEYE.exe (PyInstaller) |
-| assets/ | Logo (logo.png) and app icon (icon.ico / icon.png) |
-| config.py | Shared settings and absolute file paths (scripts work from any folder) |
-| db.py | Database helpers: schema, auto-migration, password hashing, duplicate protection |
-| dashboard.html | Data dashboard: pick a CSV/JSON file from your laptop, view stats + table, passwords blurred until hover |
-| sample_leaks.csv | 60 synthetic rows to try the dashboard with |
-| verification.py | Email ownership verification (demo code system) |
-| email_sender.py | Sends real emails via Gmail, with HTML template + display name |
-| ai_agent.py | Generates alert messages (Claude API or fallback template) |
-| instant_notify.py | Instant alert on new breach insertion (person + company) |
-| auto_notify.py | Scheduled catch-up notifier (for Task Scheduler) |
-| leaks.db | Database (213 records, 100% synthetic data; passwords stored only as SHA-256) |
-| index.html | ThirdEYE frontend — Personal Check / Company Watch / Password Audit |
-| add_custom_records.py | Add emails by editing a Python list |
-| add_from_csv.py | Add emails via CSV (easier) |
-| add_from_txt.py | Add emails from TXT files written as Login / Password / Host blocks |
-| records_input.csv | Input file for add_from_csv.py |
-| domain_contacts.csv | Company domain -> contact email mapping |
-| dedupe.py | Removes duplicate records |
-| env_example.txt | Settings template (rename to `.env`) |
+| `app.py` | Desktop launcher: splash screen + local FastAPI server (`127.0.0.1`) + `pywebview` window (with automatic free-port fallback) |
+| `main.py` | FastAPI backend: `/import-folder`, `/import-progress`, `/clear-database`, `/check-password`, `/check-url`, and verification/alert endpoints |
+| `db.py` | SQLite schema, SHA-256 hashing, email masking, and duplicate protection |
+| `dedupe.py` | Standalone cleanup script to clear dash-only passwords and deduplicate `(email + source)` / `(email + password)` |
+| `config.py` | Portable path &amp; `.env` configuration (works from source or bundled `.exe`) |
+| `index.html` / `dashboard.html` | Frontend UI: Personal Check, Company Watch, Password Audit, Link Check, and Data Dashboard |
+| `build.bat` / `ThirdEYE.spec` | One-click Windows build script for `dist\ThirdEYE.exe` (PyInstaller) |
+| `run_dev.bat` | Run directly from Python without building `.exe` |
 
-## 0) Desktop app (Windows .exe)
+## Quick Start (Windows)
 
-Double-click `build.bat` on Windows (full Arabic steps in `BUILD_EXE_AR.txt`). It produces `dist\ThirdEYE.exe`:
-a splash screen with the logo, then the whole app (breach check + data dashboard) in one window.
-The backend runs inside the app on 127.0.0.1 only. `.env`, `leaks.db` and the CSV files live next to the exe, never inside it.
-`app.py` is the launcher, `ThirdEYE.spec` the PyInstaller recipe, `assets/` the logo and icon. Run without building: `python app.py` (or `--browser`).
+### Option A: Build &amp; Run as a Desktop App (`.exe`)
+1. Double-click `build.bat` (creates `.venv`, installs `requirements-desktop.txt`, and builds `dist\ThirdEYE.exe`).
+2. Run `dist\ThirdEYE.exe`.
+   - Starts with a clean empty `leaks.db` on first run.
+   - All data stays local on `127.0.0.1`.
 
-## 1) Basic run
-
+### Option B: Run from Python Source
 ```bash
 pip install -r requirements.txt
-python -m uvicorn main:app --reload
+python app.py
 ```
-Open `index.html` in your browser. A green status line means the server is reachable.
-Open `dashboard.html` (no server needed) and choose a data file, e.g. `sample_leaks.csv`.
+Or run `python app.py --browser` (or `python -m uvicorn main:app --reload` and open `http://127.0.0.1:8000/ui/`).
 
-**Ready-to-try emails in the Personal Check tab:**
-- `test@example.com`, `ahmed.student@gmail.com`, `sara.dev@outlook.com` → breached
-- `test_user1@gmail.com` through `test_user9@yahoo.com` → breached
-- `safe.user@yahoo.com` → not in the database
+## Optional: Real Email Alerts &amp; AI Messages
 
-## 2) Enable real email delivery (optional)
+1. Rename `env_example.txt` to `.env` (next to `app.py` or next to `dist\ThirdEYE.exe`).
+2. Configure Gmail 2-Step Verification + App Password:
+   ```env
+   GMAIL_ADDRESS=youraccount@gmail.com
+   GMAIL_APP_PASSWORD=your16charapppassword
+   SENDER_DISPLAY_NAME=ThirdEYE Security Team
+   SUPPORT_EMAIL=support@example.com
+   PROJECT_NAME=ThirdEYE
+   ```
+3. *(Optional)* Add `ANTHROPIC_API_KEY=sk-ant-...` in `.env` for AI-generated alert copy (`ai_agent.py`), otherwise the built-in template is used.
 
-1. Enable 2-Step Verification on Gmail: myaccount.google.com/security
-2. Create an App Password: myaccount.google.com/apppasswords
-3. Rename `env_example.txt` to `.env` and fill it in:
-```
-GMAIL_ADDRESS=youraccount@gmail.com
-GMAIL_APP_PASSWORD=your16characoderemovespaces
-SENDER_DISPLAY_NAME=ThirdEYE Security Team
-SUPPORT_EMAIL=support@example.com
-PROJECT_NAME=ThirdEYE
-```
-4. Restart the server.
+## Security &amp; Privacy Notes
 
-Without Gmail configured, demo mode turns on by itself and the code shows up in the page.
-Once Gmail is configured, demo mode is OFF: if an email fails to send, the API returns an error
-and the code is **never** shown. To force demo mode during the presentation, add `DEMO_MODE=true`.
-
-## 3) Add new emails (triggers instant notification automatically)
-
-Edit `records_input.csv`:
-```
-email,password,leak_source,leak_year
-new.email@gmail.com,SomePass123,CanvaLeak2022,2022
-```
-Run:
-```bash
-python add_from_csv.py
-```
-The owner gets an alert email immediately (if Gmail is configured). Running the script again is safe:
-records already in the database are skipped and not alerted again.
-
-## 4) Instant company alerts
-
-Edit `domain_contacts.csv`:
-```
-domain,contact_email
-company.com,security@company.com
-```
-Any new breached email under that domain triggers an alert to the contact too.
-
-## 5) Manual check / notify from the terminal
-
-```bash
-python ai_agent.py person ahmed.student@gmail.com
-python ai_agent.py company gmail.com security@company.com
-```
-
-## 6) Scheduled auto-notify (Windows Task Scheduler)
-
-`auto_notify.py` scans the whole database and alerts anyone not yet notified.
-Program: full path to `python.exe` — Arguments: `auto_notify.py` — Start in: project folder.
-
-## 7) Real AI-written messages (optional)
-
-Add to `.env`:
-```
-ANTHROPIC_API_KEY=sk-ant-...
-```
-Without it, messages use a fallback template and the system keeps working.
-
-## Security fixes (December 2026)
-
-- Verification code is never returned in the response unless demo mode is on (before: any email-send failure leaked it).
-- Max 5 wrong code attempts, then the code is burned; 30-second cooldown between code requests; codes come from `secrets`.
-- `/check-password` is now `POST` with a JSON body, so the password is not in the URL or server logs.
-- Passwords in `leaks.db` are stored as SHA-256 hashes. An old database is migrated automatically on first run
-  (a backup copy `leaks_backup_before_migration.db` is made first; delete it after checking, it still has plaintext).
-- UNIQUE (email, source) index: no duplicate records; instant and scheduled alerts share `notified_emails`, so nobody gets the same alert twice.
-- All server data is escaped before display (frontend) and in alert emails, preventing HTML/script injection.
-
-## Notes for the defense
-
-- All data in `leaks.db` is **entirely synthetic** — no real person's data.
-- Emails and passwords are stored as **SHA-256 hashes**, never in plaintext.
-- `/check-password` uses real **k-anonymity** against the Pwned Passwords API.
-- `/search-domain` currently has no domain-ownership verification — a noted future security step.
-- Instant alerts trigger at **data-ingestion time** (event-driven), not at real-world breach discovery time — an important distinction to explain.
-- The AI component is scoped specifically to `generate_ai_message()` in `ai_agent.py`; search, matching, and verification logic are conventional code.
+- Local-only binding (`127.0.0.1`).
+- No leaked datasets or `.db` files are committed to this repository (`.gitignore` excludes `*.db`, `.env`, `dist/`, `build/`, `.venv/`, `*.zip`, and `*.mp4`).
+- Passwords are never stored in plaintext in `leaks.db` (SHA-256 only).

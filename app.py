@@ -34,11 +34,11 @@ SPLASH_MIN_SECONDS = 3.2   # long enough to see the eye open
 
 
 def free_port(preferred=8000):
-    for port in [preferred] + list(range(8001, 8100)):
+    for port in [preferred] + list(range(8001, 8100)) + [0]:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             try:
                 s.bind((HOST, port))
-                return port
+                return s.getsockname()[1]
             except OSError:
                 continue
     raise RuntimeError("No free port found")

@@ -175,6 +175,7 @@
 <header>
   <h1 class="wordmark"><img src="assets/logo.png" alt="Third EYE" class="logo"><small>DATA DASHBOARD</small></h1>
   <div class="head-actions">
+    <button class="btn ghost" type="button" id="btn-clear-db" title="Delete all saved records from leaks.db">Clear</button>
     <a href="index.html">← Breach check</a>
   </div>
 </header>
@@ -1000,12 +1001,23 @@ async function importData(body) {
   msg.className = "imp-msg"; msg.textContent = "";
   $("ld-eye").classList.remove("done");
   $("loading").classList.add("show");
-  setProgress(35, "Reading files on this computer…", "Importing folder…");
+  setProgress(0, "Scanning folder…", "Importing…");
+  const poll = setInterval(async () => {
+    try {
+      const pr = await fetch("/import-progress");
+      if (pr.ok) {
+        const p = await pr.json();
+        if (p && typeof p.pct === "number") {
+          setProgress(p.pct, p.stage || "Parsing…", "Importing…");
+        }
+      }
+    } catch (_) {}
+  }, 250);
   try {
     const res = await fetch("/import-folder", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.detail || `server error ${res.status}`);
-    setProgress(100, "Done", "Importing folder…");
+    setProgress(100, "Done", "Importing…");
     $("ld-eye").classList.add("done");
     await sleep(500);
     const summary = `Imported from ${fmt(data.files)} file(s): ${fmt(data.added)} added, ${fmt(data.already_existed)} already saved`
@@ -1035,6 +1047,7 @@ async function importData(body) {
     msg.className = "imp-msg bad";
     msg.textContent = "Folder import failed: " + e.message;
   } finally {
+    clearInterval(poll);
     $("loading").classList.remove("show");
   }
 }
@@ -1070,6 +1083,30 @@ $("btn-import").onclick = async () => {
 let searchTimer; $("search").oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(applyFilter, 150); };
 $("pg-prev").onclick = () => { state.page--; renderBody(); };
 $("pg-next").onclick = () => { state.page++; renderBody(); };
+$("btn-clear-db").onclick = async () => {
+  if (!confirm("Clear the database? This removes all saved records, upload counts, and alert logs.")) return;
+  const btn = $("btn-clear-db");
+  btn.disabled = true;
+  try {
+    const res = await fetch("/clear-database", { method: "POST" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || `server error ${res.status}`);
+    state.records = []; state.rows = []; state.headers = [];
+    $("dash").classList.add("hidden");
+    $("picker").classList.remove("hidden");
+    const msg = $("pick-msg");
+    msg.className = "imp-msg ok";
+    msg.textContent = "Database cleared (0 records).";
+    refreshCount();
+    try { parent !== window && parent.checkApiStatus && parent.checkApiStatus(); } catch (_) {}
+  } catch (e) {
+    const msg = $("pick-msg");
+    msg.className = "imp-msg bad";
+    msg.textContent = "Clear failed: " + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+};
 </script>
 </body>
 </html>

@@ -9,7 +9,6 @@ datas = [
     ("assets/logo.png", "assets"),
     ("assets/icon.png", "assets"),
     ("assets/icon.ico", "assets"),
-    ("leaks.db", "."),              # starting database, copied next to the exe on first run
     ("records_input.csv", "."),
     ("domain_contacts.csv", "."),
     ("sample_leaks.csv", "."),

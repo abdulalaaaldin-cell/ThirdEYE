@@ -30,3 +30,6 @@ presentation/*.mp4
 # --- OS ---
 Thumbs.db
 .DS_Store
+
+# --- archives ---
+*.zip
