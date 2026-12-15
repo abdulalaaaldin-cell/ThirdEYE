@@ -1,121 +1,102 @@
 <p align="center">
-  <img src="assets/logo.png" alt="ThirdEYE Logo" width="240">
+  <img src="assets/logo.png" alt="ThirdEYE" width="220">
 </p>
 
 <h1 align="center">ThirdEYE</h1>
-<p align="center">
-  <strong>An AI-Powered Cyber Threat Intelligence &amp; Data-Leak Monitoring Platform</strong><br>
-  <em>"We find what others can't see."</em>
-</p>
+<p align="center"><strong>Local-first breach intelligence and credential exposure monitoring</strong></p>
+<p align="center">We find what others can't see.</p>
 
 ---
 
-## Overview
+ThirdEYE is a Windows desktop application for analyzing breach datasets locally. It parses stealer logs and credential files, stores records in a local SQLite database with masked emails and hashed passwords, and provides tools to check personal and corporate exposure, audit passwords, score suspicious links, and notify affected users.
 
-Billions of credentials are exposed every year through data breaches and information-stealing malware (*"stealer logs"*), yet affected individuals and organizations are rarely informed in time to react. Manual checking and victim notification do not scale.
+All processing runs on the user's machine. The application binds to `127.0.0.1` only, and no breach data is uploaded to a server.
 
-**ThirdEYE** is a local-first desktop breach-intelligence application that unifies **breach-dataset parsing**, **credential exposure detection**, **k-anonymity password auditing**, **offline link risk scoring**, and **automated AI-assisted victim notification** inside a single privacy-preserving tool running strictly on `127.0.0.1`.
+![ThirdEYE folder parsing](assets/screenshot_progress.png)
+![ThirdEYE data dashboard](assets/screenshot_parsing.png)
 
-### Live Folder Parsing (0–100% Progress)
-![ThirdEYE Live Folder Parsing — 79% (61,630 / 74,087 files)](assets/screenshot_progress.png)
+## Features
 
-### Data Dashboard & Import Summary
-![ThirdEYE Data Dashboard — 74,087 files parsed](assets/screenshot_parsing.png)
+- **Breach data import** — Recursively parses folders containing `.txt`, `.csv`, `.tsv`, and `.json` files, including `Host / Login / Password` stealer-log blocks and `email:password` records, with live import progress.
+- **Data cleaning** — Filters non-credential files, removes placeholder passwords and promotional noise, normalizes source hosts, and deduplicates records.
+- **Personal check** — Verifies email ownership with a one-time code before showing exposure results.
+- **Company watch** — Searches imported data by corporate domain to identify exposed employee accounts.
+- **Password audit** — Checks passwords against Have I Been Pwned using the k-anonymity range model; only a five-character hash prefix leaves the device.
+- **Link check** — Scores suspicious URLs offline and explains the risk indicators found.
+- **Victim notification** — Sends clear, link-free security notices by email, with optional AI-assisted message drafting and a built-in fallback template.
+- **Privacy by design** — Emails are masked and SHA-256 hashed, passwords are stored only as SHA-256 digests, and the local database can be cleared at any time.
 
----
+## Tech stack
 
-## Architecture & Key Features
-
-ThirdEYE follows a modular local client/server architecture: a **FastAPI** backend exposes the parsing, detection, and notification logic, while a **pywebview / Edge WebView2** window renders the HTML/JavaScript interface as a standalone Windows desktop app (`ThirdEYE.exe`).
-
-1. **Data Dashboard & Stealer-Log Parser (`dashboard.html` + `main.py`):**
-   - **Unlimited Folder Parsing (`CHOOSE DATA`):** Recursively scans folders and subfolders for `.txt`, `.csv`, `.tsv`, and `.json` files (supports `Soft / Host / Login / Password` stealer-log blocks, `email:password` lines, and structured tables) with a **live 0–100% progress bar**.
-   - **Host-to-Source Normalization:** Converts raw hosts—including mobile app URIs such as `android://...`—into clean source names.
-   - **Smart Filtering & Cleanup:** Skips non-credential stealer noise (`Cookies`, `Autofills`, `History`, `Bookmarks`, `Downloads`, `System`, etc.), strips Telegram promo noise (`t.me/...`), discards dash-only placeholder passwords (`-`, `--`, `---`), and deduplicates records by `(email + password)` and `(email + source)`.
-   - **Privacy & Clear Database:** Emails are stored masked + SHA-256 hashed, passwords are stored **only as irreversible SHA-256 digests** (blurred in preview until hover), and the **Clear** button lets you wipe `leaks.db` back to `0` at any time.
-2. **Personal Check (`index.html`):**
-   - Users verify email ownership via a 6-digit verification code (with rate limiting, max 5 attempts, and automatic demo-mode fallback) before any breach result is revealed.
-3. **Company Watch:**
-   - Monitor an entire corporate domain (`@company.com`) to list exposed employee accounts with breach sources and years, and configure domain-level security contacts (`domain_contacts.csv`).
-4. **Password Audit (k-Anonymity):**
-   - Checks passwords against the **Have I Been Pwned (HIBP) Pwned Passwords API** using the **k-anonymity range model**—only the 5-character SHA-1 prefix is sent, and matching happens locally so the full password or hash never leaves the device.
-5. **Link Check (`url_check.py`):**
-   - Analyzes suspicious URLs offline without opening them, assigning a risk level (`Low` / `Medium` / `High`) with clear explanations (phishing keywords, unencrypted HTTP, suspicious domain patterns).
-6. **AI-Assisted Victim Notification (`ai_agent.py` + `email_sender.py`):**
-   - Composes calm, link-free HTML security notice emails—optionally generated by an LLM (Claude API) with a deterministic fallback template—and dispatches them via authenticated Gmail SMTP.
-
----
-
-## Project Structure
-
-| File | Purpose |
+| Layer | Technology |
 |---|---|
-| `app.py` | Desktop launcher: splash screen + local FastAPI server (`127.0.0.1`) + `pywebview` window (with automatic free-port fallback) |
-| `main.py` | FastAPI backend: `/import-folder`, `/import-progress`, `/clear-database`, `/check-password`, `/check-url`, and verification/alert endpoints |
-| `db.py` | SQLite schema, SHA-256 hashing, email masking, and duplicate protection |
-| `dedupe.py` | Standalone cleanup script to clear dash-only passwords and deduplicate `(email + source)` / `(email + password)` |
-| `config.py` | Portable path & `.env` configuration (works from source or bundled `.exe`) |
-| `ai_agent.py` / `email_sender.py` | AI-assisted alert message generator and Gmail SMTP sender |
-| `url_check.py` / `verification.py` | Offline URL risk scorer and email ownership verification |
-| `index.html` / `dashboard.html` | Frontend UI: Personal Check, Company Watch, Password Audit, Link Check, and Data Dashboard |
-| `build.bat` / `ThirdEYE.spec` | One-click Windows build script for `dist\ThirdEYE.exe` (PyInstaller) |
-| `run_dev.bat` | Run directly from Python without building `.exe` |
+| Backend | Python, FastAPI, Uvicorn |
+| Desktop shell | pywebview (Edge WebView2), PyInstaller |
+| Database | SQLite |
+| Frontend | HTML, CSS, JavaScript |
 
----
+## Getting started
 
-## Quick Start (Windows)
+### Run from source
 
-### Option A: Build & Run as a Desktop App (`.exe`)
-1. Double-click `build.bat` (creates `.venv`, installs `requirements-desktop.txt`, and builds `dist\ThirdEYE.exe`).
-2. Run `dist\ThirdEYE.exe`.
-   - Starts with a clean empty `leaks.db` on first run.
-   - All data stays local on `127.0.0.1`.
-
-### Option B: Run from Python Source
 ```bash
 pip install -r requirements.txt
 python app.py
 ```
-Or run `python app.py --browser` (or `python -m uvicorn main:app --reload` and open `http://127.0.0.1:8000/ui/`).
 
----
+To open the interface in a browser instead of the desktop window:
 
-## Optional: Real Email Alerts & AI Messages
+```bash
+python app.py --browser
+```
 
-1. Rename `env_example.txt` to `.env` (next to `app.py` or next to `dist\ThirdEYE.exe`).
-2. Configure Gmail 2-Step Verification + App Password:
-   ```env
-   GMAIL_ADDRESS=youraccount@gmail.com
-   GMAIL_APP_PASSWORD=your16charapppassword
-   SENDER_DISPLAY_NAME=ThirdEYE Security Team
-   SUPPORT_EMAIL=support@example.com
-   PROJECT_NAME=ThirdEYE
-   ```
-3. *(Optional)* Add `ANTHROPIC_API_KEY=sk-ant-...` in `.env` for AI-generated alert copy (`ai_agent.py`), otherwise the built-in template is used.
+### Build the Windows executable
 
----
+Run `build.bat`. It creates a virtual environment, installs the desktop dependencies, and builds `dist\ThirdEYE.exe` with PyInstaller.
 
-## Team & Academic Supervision
+On first run, ThirdEYE creates an empty local database. Imported data stays on the machine.
 
-**Graduation Project** — Faculty of Computers and Information, **Tanta University, Egypt**  
-**Supervisor:** Assoc. Prof. Dr. Aida Nasr Abou El-Soud
+## Configuration
 
-**THIRD EYE Team:**
-- **Abdelrahman Waleed Hamdy Galal Gabr**
-- **Mahmoud Gamal El-Din Mamdouh Bastawisy**
-- **Omar Hashem Rezk Shaaban El-Deiry**
-- **Mohamed Reda Hassan Ibrahim Hammad**
-- **Abdulrahman Alaaaldin Alsayyid**
-- **Abdelrahman Emad El-Din Ahmed El-Assy**
-- **Ahmed Ashraf Anwar El-Saeed**
-- **Mohamed Mahmoud Abdelfattah El-Sayed Abdelhafez**
-- **Mohamed Gamal Taher Saad**
-- **Mostafa Osama Khalil Khalil AbouGabal**
+Email alerts and AI-assisted messages are optional. Copy `env_example.txt` to `.env` next to `app.py` (or next to `ThirdEYE.exe`) and fill in your own values:
 
----
+```env
+GMAIL_ADDRESS=youraccount@gmail.com
+GMAIL_APP_PASSWORD=your-app-password
+SENDER_DISPLAY_NAME=ThirdEYE Security Team
+SUPPORT_EMAIL=support@example.com
+PROJECT_NAME=ThirdEYE
+ANTHROPIC_API_KEY=your-api-key
+```
 
-## Security & Privacy Notes
+Never commit a real `.env` file or breach dataset. Both are excluded by `.gitignore`.
 
-- Local-only binding (`127.0.0.1`).
-- No leaked datasets or `.db` files are committed to this repository (`.gitignore` excludes `*.db`, `.env`, `dist/`, `build/`, `.venv/`, `*.zip`, and `*.mp4`).
-- Passwords are never stored in plaintext in `leaks.db` (SHA-256 only).
+## Project structure
+
+```text
+app.py              Desktop launcher and local server startup
+main.py             FastAPI backend and import engine
+db.py               SQLite schema, hashing, and masking
+dashboard.html      Data import and dashboard interface
+index.html          Personal check, company watch, password and link tools
+url_check.py        Offline URL risk scoring
+verification.py     Email ownership verification
+ai_agent.py         Optional AI-assisted alert drafting
+email_sender.py     Email notification delivery
+config.py           Paths and environment configuration
+build.bat           Windows executable build
+```
+
+## Security notes
+
+- Local-only network binding (`127.0.0.1`).
+- Passwords are never stored in plaintext.
+- No datasets, databases, or credentials are included in this repository.
+- Use ThirdEYE only with data you are authorized to process, and only to protect or notify affected users.
+
+## Team
+
+Graduation project, Faculty of Computers and Information, Tanta University.
+Supervisor: Assoc. Prof. Dr. Aida Nasr Abou El-Soud.
+
+Abdelrahman Waleed Hamdy Galal Gabr · Mahmoud Gamal El-Din Mamdouh Bastawisy · Omar Hashem Rezk Shaaban El-Deiry · Mohamed Reda Hassan Ibrahim Hammad · Abdulrahman Alaaaldin Alsayyid · Abdelrahman Emad El-Din Ahmed El-Assy · Ahmed Ashraf Anwar El-Saeed · Mohamed Mahmoud Abdelfattah El-Sayed Abdelhafez · Mohamed Gamal Taher Saad · Mostafa Osama Khalil Khalil AbouGabal
