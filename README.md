@@ -105,7 +105,7 @@ Or run `python app.py --browser` (or `python -m uvicorn main:app --reload` and o
 - **Mahmoud Gamal El-Din Mamdouh Bastawisy**
 - **Omar Hashem Rezk Shaaban El-Deiry**
 - **Mohamed Reda Hassan Ibrahim Hammad**
-- **Abdelrahman Alaa El-Din El-Sayed Qutb Saeed**
+- **Abdulrahman Alaaaldin Alsayyid**
 - **Abdelrahman Emad El-Din Ahmed El-Assy**
 - **Ahmed Ashraf Anwar El-Saeed**
 - **Mohamed Mahmoud Abdelfattah El-Sayed Abdelhafez**
