@@ -101,7 +101,7 @@ Or run `python app.py --browser` (or `python -m uvicorn main:app --reload` and o
 **Supervisor:** Assoc. Prof. Dr. Aida Nasr Abou El-Soud
 
 **THIRD EYE Team:**
-- **Abdelrahman Waleed Hamdy Galal Gabr** *(Team Leader)*
+- **Abdelrahman Waleed Hamdy Galal Gabr**
 - **Mahmoud Gamal El-Din Mamdouh Bastawisy**
 - **Omar Hashem Rezk Shaaban El-Deiry**
 - **Mohamed Reda Hassan Ibrahim Hammad**
